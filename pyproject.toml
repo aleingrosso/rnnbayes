@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rnnbayes"
+version = "0.1.0"
+description = "Bayesian learning in recurrent networks from many patterns: forward-backward dynamical mean-field theory and HMC sampling"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = ["numpy>=2.3", "scipy>=1.16", "jax>=0.11", "jaxlib>=0.11", "optax", "matplotlib>=3.10"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["rnnbayes"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

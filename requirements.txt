@@ -1,0 +1,9 @@
+# rnnbayes: versions used for the PRX
+numpy>=2.3
+scipy>=1.16
+jax>=0.11
+jaxlib>=0.11
+optax
+matplotlib>=3.10
+# tests
+pytest
