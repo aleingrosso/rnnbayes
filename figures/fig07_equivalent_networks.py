@@ -1,4 +1,4 @@
-"""PRX Fig. 7 (fig:secV, secV_equiv_smooth_dt0.5_in0.575.pdf; App. D.1): trained erf networks against their Gaussian-equivalent networks.
+"""Fig. 7 (fig:secV, secV_equiv_smooth_dt0.5_in0.575.pdf; App. D.1): trained erf networks against their Gaussian-equivalent networks.
 
 erf units, smooth task (Gaussian-process inputs in physical time, input scale 0.575, teacher filter 0.85^k cos(π k Δt),
 at Δt = 0.5 the teacher 0.85^k cos(π k/2) of the single pulse),
@@ -10,15 +10,15 @@ N = N0 = 200, α = 1, T = 10, g = 0.9, a = 0.5, one training set, β = 100 (pink
     (b) eigenvalues of φ̄1 J/sqrt(N) of the sampled networks (outliers |λ_J| > 1.3 larger), φ̄1 the measured mean gain;
         circle of radius φ̄1 (bulk edge of the untrained network, φ̄1 the mean prior gain on the test sequences);
         rings: the theory at the same width, β = 500: the outliers (|λ_J| > 1.3) of the networks drawn from the
-        finite-width law of the kernel (runs.finite_width_spectrum with the Ψ of the Gaussian equivalence, PRX App. B.2), averaged in
+        finite-width law of the kernel (runs.finite_width_spectrum with the Ψ of the Gaussian equivalence, App. B.2), averaged in
         each half plane (they are isolated, s.d. ~0.01), times that prior gain; red +: teacher poles
         (0.85 e^{±iπΔt} - a) / g_tilde. No learned eigenvalue λ_c is drawn.
     (c) the last sampled network of chain 0 at β = 500 on the first test sequence: φ(h_i(τ)) of the three neurons of
-        largest variance (solid), and the Gaussian-equivalent network with the same weights (PRX Sec. V A, eq:gen-net),
+        largest variance (solid), and the Gaussian-equivalent network with the same weights (Sec. V A, eq:gen-net),
         mean ± s.d. over 300 residual draws from the (T, T) block of K_res of that sequence (dashed, band).
 
-Teacher as drawn (Config.teacher_norm = "drawn", PRX App. F). 4 HMC chains per β, two from the maximum a posteriori
-network and two from prior draws (runs.CHAIN_STARTS, PRX App. D), N_STEPS = 48000 iterations (burn-in 16000): the
+Teacher as drawn (Config.teacher_norm = "drawn", App. F). 4 HMC chains per β, two from the maximum a posteriori
+network and two from prior draws (runs.CHAIN_STARTS, App. D), N_STEPS = 48000 iterations (burn-in 16000): the
 β = 500 chains of 12000 iterations from MAP starts do not reach equilibrium. Panel (b) draws
 the last 50 records of each chain (a record every 320 iterations: iterations 32000-48000), 200 networks per β, rescaled
 by the mean measured gain over the same records.
@@ -28,7 +28,7 @@ iteration (~3 h per chain, ~24 h serial; JAX jobs that share the CPU slow down ~
 other jobs run).
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig07_equivalent_networks [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig07_equivalent_networks [--sample] [--workers 1]
 Output: output/secV_equiv_smooth_dt0.5_in0.575.pdf.
 """
 import argparse
@@ -44,12 +44,12 @@ import matplotlib.pyplot as plt  # noqa: E402  (after the backend is chosen)
 from matplotlib.lines import Line2D  # noqa: E402
 
 from rnnbayes import equivalence, network, observables  # noqa: E402
-from rnnbayes.config import PRX_DAMPING, Config  # noqa: E402
+from rnnbayes.config import TEACHER_DAMPING, Config  # noqa: E402
 from figures import runs  # noqa: E402
 from figures import style  # noqa: E402
 
 BASE = Config(N=200, P=200, T=10, g=0.9, dt=0.5, units="erf", task="smooth", input_scale=0.575, teacher_norm="drawn",
-              teacher_damping=PRX_DAMPING, seed=0)
+              teacher_damping=TEACHER_DAMPING, seed=0)
 N_STEPS = 48000             # iterations per chain
 RECORD_EVERY = 320          # 100 records after burn-in; the last 50 span iterations 32000-48000
 BETAS = (100.0, 500.0)

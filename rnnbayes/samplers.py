@@ -2,7 +2,7 @@
 
 Both work on any JAX pytree x (the network `Weights`, or an array of coordinates θ) and take the energy as a function
 x -> (E, ∇E), e.g. network.energy_and_gradient with the data fixed. They are exact: the Metropolis test makes p their
-stationary law for every step size (PRX App. F).
+stationary law for every step size (App. F).
 
     MALA  proposal x' = x - η ∇E(x) + sqrt(2η) z, z ~ N(0, I); accepted with probability
           min(1, exp(-E(x') + E(x) + log q(x | x') - log q(x' | x))),  q(x' | x) ~ exp(-|x' - x + η ∇E(x)|^2 / 4η).

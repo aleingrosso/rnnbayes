@@ -68,7 +68,7 @@ def test_outliers_are_sorted_by_modulus():
 
 def test_learned_eigenvalues_are_the_krylov_restriction_of_J():
     """eig H(θ)[:T-1, :T-1] = eigenvalues of J^T/sqrt(N) restricted to the orthonormalized span of V, ...,
-    (J^T/√N)^{T-2} V, and = PRX App. B.1, eq:lin-restr, on the gain-free kernel."""
+    (J^T/√N)^{T-2} V, and = App. B.1, eq:lin-restr, on the gain-free kernel."""
     weights, config = _network(T=5, seed=5)
     T, N = config.T, config.N
     θ = kernel.θ_from_network(weights, config)
@@ -105,7 +105,7 @@ def test_teacher_poles_are_the_roots_of_the_filter_recurrence(task):
 def test_teacher_eigenvalues_known_values_and_the_erf_gain():
     """By hand: g = 0.5 gives slowint 1.8, delay -2, osc -0.30 ± 2.94i; leak 0.708 at g = 0.9."""
     config = Config(g=0.5)
-    assert np.allclose(observables.teacher_eigenvalues("slowint", config), 1.8)    # the old PRX Table I
+    assert np.allclose(observables.teacher_eigenvalues("slowint", config), 1.8)    # the old Table I
     assert np.allclose(observables.teacher_eigenvalues("delay", config), -2.0)
     np.testing.assert_allclose(observables.teacher_eigenvalues("osc", config), [-0.30 + 2.94j, -0.30 - 2.94j], atol=6e-3)
     assert np.isclose(observables.teacher_eigenvalues("leak", Config(g=0.9))[0].real, 0.708, atol=5e-4)
@@ -222,7 +222,7 @@ def test_error_with_the_last_step_observed():
 
 
 def test_damped_single_pulse_poles_are_those_of_table_I():
-    """PRX Table I: the damped cosine 0.85^k cos(π k/2) has z = ±0.85i, λ_J = (z - a)/g_tilde = -1.11 ± 1.89i at
+    """Table I: the damped cosine 0.85^k cos(π k/2) has z = ±0.85i, λ_J = (z - a)/g_tilde = -1.11 ± 1.89i at
     g = 0.9 (by hand: -0.5/0.45 = -1.1111, 0.85/0.45 = 1.8889; 1e-12); the poles are roots of the filter recurrence."""
     config = Config(N=10, P=10, T=4, g=0.9, task="pulse", teacher_damping=0.85)
     poles = observables.teacher_eigenvalues("pulse", config)

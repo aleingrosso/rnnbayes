@@ -1,16 +1,16 @@
 """The network: its weights, forward dynamics, back-propagated readouts, and the energy whose Gibbs measure we sample.
 
-Model (PRX Sec. II, eq:model, eq:euler; leak a, coupling strength g_tilde; paper time t = 1..T, array index t-1):
+Model (Sec. II, eq:model, eq:euler; leak a, coupling strength g_tilde; paper time t = 1..T, array index t-1):
 
     h(0) = 0,    h(t) = a h(t-1) + g_tilde J φ(h(t-1)) / sqrt(N) + U ξ(t),    y(t) = V . φ(h(t)) / sqrt(N)
 
 with g_tilde = (1 - a) g; Config stores dt = 1 - a. h are the fields, φ(h) the activities. For linear units the map is h(t) = A h(t-1) + U ξ(t), A = a I + g_tilde J / sqrt(N).
-The inputs ξ already carry the 1/sqrt(N0) (see `tasks`). The energy is the cost of PRX Sec. II, eq:cost, plus an optional
-activity cost (not in the PRX; κ = 0 by default, which is the PRX model):
+The inputs ξ already carry the 1/sqrt(N0) (see `tasks`). The energy is the cost of Sec. II, eq:cost, plus an optional
+activity cost (not in the paper; κ = 0 by default, which is the paper's model):
 
     E(J, U, V) = β/2 sum_{μ, t observed} |y^μ(t) - y*^μ(t)|^2 + κ sum_{μ,t} |h^μ(t)|^2 + (|J|^2 + |U|^2 + |V|^2)/2,
 
-where the observed steps are all t, or t = T only for Config.observed = "last" (sequential MNIST, PRX App. D.1),
+where the observed steps are all t, or t = T only for Config.observed = "last" (sequential MNIST, App. D.1),
 and the Gibbs measure p ~ exp(-E) is the posterior sampled by `samplers`.
 
 Units (Config.units): lin, φ(h) = h; erf, φ(h) = erf(sqrt(π) h / 2) (slope 1 at h = 0, like lin); relu, max(h, 0).
@@ -61,7 +61,7 @@ class Weights(NamedTuple):
 
 
 def prior_weights(key: Array, N: int, N0: int, D: int | None = None) -> Weights:
-    """A draw from the prior 𝒫(θ) ∝ exp(-(|J|^2 + |U|^2 + |V|^2)/2): independent standard Gaussian entries (PRX Sec. II).
+    """A draw from the prior 𝒫(θ) ∝ exp(-(|J|^2 + |U|^2 + |V|^2)/2): independent standard Gaussian entries (Sec. II).
 
     Args:
         key: jax.random key.
@@ -82,7 +82,7 @@ def prior_weights(key: Array, N: int, N0: int, D: int | None = None) -> Weights:
 def φ(h: Array, units: str) -> Array:
     """The unit nonlinearity φ(h), elementwise.
 
-    lin: h;  erf: erf(sqrt(π) h / 2), scaled so that φ'(0) = 1;  relu: max(h, 0)        (PRX App. D.1)
+    lin: h;  erf: erf(sqrt(π) h / 2), scaled so that φ'(0) = 1;  relu: max(h, 0)        (App. D.1)
 
     Args:
         h: array of any shape.
@@ -106,7 +106,7 @@ def φ(h: Array, units: str) -> Array:
 def activities(weights: Weights, ξ: Array, config: Config) -> Array:
     """The fields h(t), t = 1..T, of every input sequence.
 
-    h(0) = 0,  h(t) = a h(t-1) + g_tilde J φ(h(t-1)) / sqrt(N) + U ξ(t)                  (PRX Sec. II, eq:model)
+    h(0) = 0,  h(t) = a h(t-1) + g_tilde J φ(h(t-1)) / sqrt(N) + U ξ(t)                  (Sec. II, eq:model)
 
     Args:
         weights: the network.
@@ -131,7 +131,7 @@ def activities(weights: Weights, ξ: Array, config: Config) -> Array:
 
 
 def outputs(weights: Weights, ξ: Array, config: Config) -> Array:
-    """Outputs y(t) = V . φ(h(t)) / sqrt(N), t = 1..T (PRX Sec. II, eq:model).
+    """Outputs y(t) = V . φ(h(t)) / sqrt(N), t = 1..T (Sec. II, eq:model).
 
     Args:
         weights: the network.
@@ -145,7 +145,7 @@ def outputs(weights: Weights, ξ: Array, config: Config) -> Array:
 
 
 def propagator(J: Array, config: Config) -> Array:
-    """One-step propagator of the linear map, A = a I + g_tilde J / sqrt(N) (PRX Sec. II, eq:euler).
+    """One-step propagator of the linear map, A = a I + g_tilde J / sqrt(N) (Sec. II, eq:euler).
 
     Args:
         J: (N, N) recurrent weights.
@@ -161,14 +161,14 @@ def propagator(J: Array, config: Config) -> Array:
 def backward_readouts(weights: Weights, config: Config) -> Array:
     """Back-propagated readouts w_k = (A^T)^k V, k = 0..T-1.
 
-    w_0 = V,  w_{k+1} = a w_k + g_tilde J^T w_k / sqrt(N)                                    (PRX Sec. III, eq:ydirect; App. A.3, eq:app-wdef)
+    w_0 = V,  w_{k+1} = a w_k + g_tilde J^T w_k / sqrt(N)                                    (Sec. III, eq:ydirect; App. A.3, eq:app-wdef)
 
     Args:
         weights: the network (U is not used).
         config: uses a, g_tilde, T.
 
     Returns:
-        (T, N) array, row k is w_k; (T, N, D) when V is (N, D). The kernel of PRX Sec. III A, eq:Qdef is Q = w w^T / N.
+        (T, N) array, row k is w_k; (T, N, D) when V is (N, D). The kernel of Sec. III A, eq:Qdef is Q = w w^T / N.
 
     Notes:
         Defined by the linear propagator A for every unit type, as in the paper.
@@ -186,7 +186,7 @@ def backward_readouts(weights: Weights, config: Config) -> Array:
 
 
 def energy(weights: Weights, ξ: Array, y: Array, config: Config) -> Array:
-    """The cost E of PRX Sec. II, eq:cost, with the optional activity cost (not in the PRX):
+    """The cost E of Sec. II, eq:cost, with the optional activity cost (not in the paper):
 
     E = β/2 sum_{μ, t observed} |y^μ(t) - y*^μ(t)|^2 + κ sum_{μ,t} |h^μ(t)|^2 + (|J|^2 + |U|^2 + |V|^2)/2
 

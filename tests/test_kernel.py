@@ -27,7 +27,7 @@ def test_hessenberg_structure():
 
 @pytest.mark.parametrize("g", [1.0, 0.9, 0.5])
 def test_theta_zero_is_the_untrained_kernel(g):
-    """Q(0) = K_0 solves Q = Σ_0(Q) (PRX Sec. III B, eq:K0; App. A.4, eq:freeSC), and R(0) = -𝒜(K_0) = 0."""
+    """Q(0) = K_0 solves Q = Σ_0(Q) (Sec. III B, eq:K0; App. A.4, eq:freeSC), and R(0) = -𝒜(K_0) = 0."""
     config = Config(T=5, g=g)
     Q_b = kernel.kernel(jnp.zeros(kernel.n_θ(5)), config)
     np.testing.assert_allclose(kernel._Σ_0(Q_b, config), Q_b, rtol=1e-13, atol=1e-15)
@@ -38,7 +38,7 @@ def test_theta_zero_is_the_untrained_kernel(g):
 @pytest.mark.parametrize("g", [1.0, 0.9, 0.5])
 @pytest.mark.parametrize("T", [4, 5])
 def test_rate_equals_the_cost_of_the_kernel(g, T):
-    """R(θ) = -𝒜(Q(θ)), PRX Sec. III B, eq:costA and App. A.5. Tolerance 1e-15 cond(Q): 𝒜 in Q coordinates loses digits
+    """R(θ) = -𝒜(Q(θ)), Sec. III B, eq:costA and App. A.5. Tolerance 1e-15 cond(Q): 𝒜 in Q coordinates loses digits
     in proportion to the conditioning of Q (as in tests/test_math.py)."""
     config = Config(T=T, g=g)
     for seed in range(3):
@@ -49,7 +49,7 @@ def test_rate_equals_the_cost_of_the_kernel(g, T):
 
 
 def test_kernel_of_a_network_from_its_arnoldi_coordinates():
-    """kernel(θ(J, V)) = w w^T / N with w_k = (A^T)^k V from network.backward_readouts (PRX Sec. III, eq:ydirect; Sec. III A, eq:Qdef)."""
+    """kernel(θ(J, V)) = w w^T / N with w_k = (A^T)^k V from network.backward_readouts (Sec. III, eq:ydirect; Sec. III A, eq:Qdef)."""
     config = Config(N=30, T=5, g=0.9)
     weights = network.prior_weights(jax.random.PRNGKey(1), 30, 30)
     w = network.backward_readouts(weights, config)
@@ -64,7 +64,7 @@ def test_arnoldi_refuses_several_readouts():
 
 
 def test_exact_prior_tends_to_the_rate():
-    """-log p_N / N = R + sum_j ((j+1)/N) log s_j + constant (PRX App. A.5)."""
+    """-log p_N / N = R + sum_j ((j+1)/N) log s_j + constant (App. A.5)."""
     N, T = 40, 4
     differences = []
     for seed in range(4):
@@ -105,7 +105,7 @@ def test_kernel_and_rate_are_differentiable_under_jit():
 # ---------------------------------------------------------------- the gain-free kernel of the Gaussian equivalence
 
 def test_gain_free_kernel_of_a_network():
-    """gain_free_kernel(θ(J, V)) = v v^T / N with v_k = (J^T / sqrt(N))^k V (a basis of the code, not used in the PRX); Q_v(0) = I."""
+    """gain_free_kernel(θ(J, V)) = v v^T / N with v_k = (J^T / sqrt(N))^k V (a basis of the code, not used in the paper); Q_v(0) = I."""
     N, T = 30, 5
     config = Config(N=N, T=T, g=0.9)
     weights = network.prior_weights(jax.random.PRNGKey(4), N, N)
@@ -121,7 +121,7 @@ def test_gain_free_kernel_of_a_network():
 
 @pytest.mark.parametrize("g", [1.0, 0.5])
 def test_kernel_is_the_binomial_transform_of_the_gain_free_kernel(g):
-    """Q_w = B Q_v B^T with B_kj = binom(k, j) a^(k-j) g_tilde^j, since w_k = (a + g_tilde J^T/sqrt(N))^k V (not in the PRX; at θ = 0, PRX App. B.3, eq:app-K0binom)."""
+    """Q_w = B Q_v B^T with B_kj = binom(k, j) a^(k-j) g_tilde^j, since w_k = (a + g_tilde J^T/sqrt(N))^k V (not in the paper; at θ = 0, App. B.3, eq:app-K0binom)."""
     from math import comb
     config = Config(T=5, g=g)
     θ = _random_θ(5, 3)
@@ -132,7 +132,7 @@ def test_kernel_is_the_binomial_transform_of_the_gain_free_kernel(g):
 
 
 def test_kernel_factor():
-    """Q = R R^T with R lower triangular, R_kk = sqrt(v2) g_tilde^k s_0..s_{k-1} (the Cholesky factor; PRX App. A.5)."""
+    """Q = R R^T with R lower triangular, R_kk = sqrt(v2) g_tilde^k s_0..s_{k-1} (the Cholesky factor; App. A.5)."""
     config = Config(T=5, g=0.9)
     θ = _random_θ(5, 6)
     R = kernel.kernel_factor(θ, config)

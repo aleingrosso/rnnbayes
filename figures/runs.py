@@ -2,24 +2,24 @@
 
     load_data        tasks.make_data, with data/mnist.pkl.gz read for the task "mnist"
     mnist_available  whether that file is present
-    mnist_training_images  the raw pooled MNIST training images (PRX Fig. 2b)
+    mnist_training_images  the raw pooled MNIST training images (Fig. 2b)
     cached_with_starts  a cached optimization result computed with at least the requested number of starts
-    theory_point     theory.solve on one training set, cached in the table "theory" (pulse: ε_test by PRX App. B.3, eq:lin-eps)
-    posterior_mean_theory   the theory's error of the posterior-mean prediction and posterior variance (PRX Fig. 11)
-    FINITE_WIDTH     the settings of the finite-width theory spectra (PRX Figs. 4, 5b, 7b, 12c; App. B.2, F)
+    theory_point     theory.solve on one training set, cached in the table "theory" (pulse: ε_test by App. B.3, eq:lin-eps)
+    posterior_mean_theory   the theory's error of the posterior-mean prediction and posterior variance (Fig. 11)
+    FINITE_WIDTH     the settings of the finite-width theory spectra (Figs. 4, 5b, 7b, 12c; App. B.2, F)
     finite_width_spectrum  eigenvalues of networks of the finite-width theory, cached in the table "finite_width"
     stored_finite_width    the same, only if already stored (None otherwise)
     ChainJob         one chain to run: config, chain index, length, sampler and start, what to record
     hmc_settings     the sampler settings of a chain (its identity in the table)
-    MALA_STARTS_FIG3 the starts of the 8 MALA chains of PRX Fig. 3
+    MALA_STARTS_FIG3 the starts of the 8 MALA chains of Fig. 3
     hmc_records      what a chain records (λ_J, gains, outputs, Q, probe hash), stored with it
     probe_hash       hash of the probe inputs
     satisfies        whether a stored chain has the settings and every record a job needs
     chain_seed       the seed of a chain's keys (one per α with config.seed_per_α)
     hmc_chain        run (or load) one chain of the full network (HMC or MALA), cached in the table "hmc_chain"
     hmc_chains       the same for the HMC chains of one training set, run together (samplers.run_hmc_chains)
-    posterior_mean_prediction  the mean output of a chain on the test sequences and its error (PRX Fig. 11)
-    cross_chain_mean_error     the unbiased error of the posterior-mean prediction from independent chains (PRX Fig. 11)
+    posterior_mean_prediction  the mean output of a chain on the test sequences and its error (Fig. 11)
+    cross_chain_mean_error     the unbiased error of the posterior-mean prediction from independent chains (Fig. 11)
     final_weights    the last sampled network of a chain run with keep_final, from the table "hmc_final"
     stored_chains    the chains of one training set already stored, without running any
     stored_job_chains  the stored chains of a list of jobs, without running any
@@ -38,10 +38,10 @@ and writes it to results/jobs/<figure>_<i>/ (one writer per file: appends from m
 are not safe on network file systems); `python -c "from figures import runs; runs.merge_jobs()"` then merges
 them into the main tables.
 
-HMC with the settings of the PRX (App. F): 4 chains per training set, 2 from
+HMC with the settings of the paper (App. F): 4 chains per training set, 2 from
 a MAP start (Adam) and 2 from prior draws; 20 leapfrog steps per iteration, burn-in a third of the run, a record of
 the test error every 100 iterations. A ChainJob can ask for other starts and for MALA
-(PRX Fig. 3: 8 chains, App. F); The likelihood and the recorded errors use the observed steps of the config (sequential MNIST: the last step).
+(Fig. 3: 8 chains, App. F); The likelihood and the recorded errors use the observed steps of the config (sequential MNIST: the last step).
 Initial leapfrog step 1e-3, adapted during burn-in, step jitter ±20%, float64.
 
 Two options of every figure script change how chains run, not what they sample. --batch-chains runs the four chains
@@ -78,14 +78,14 @@ CHAIN_STARTS = ("map", "map", "prior", "prior")
 STARTS = ("map", "prior")
 SAMPLERS = ("hmc", "mala")
 PRECISIONS = ("float64", "float32")
-MALA_STARTS_FIG3 = CHAIN_STARTS + CHAIN_STARTS   # two batches of 4 chains, each 2 MAP + 2 prior starts (PRX Fig. 3)
-# MALA of PRX Fig. 3: initial step 1e-5, adapted every 100 iterations toward acceptance 0.57
+MALA_STARTS_FIG3 = CHAIN_STARTS + CHAIN_STARTS   # two batches of 4 chains, each 2 MAP + 2 prior starts (Fig. 3)
+# MALA of Fig. 3: initial step 1e-5, adapted every 100 iterations toward acceptance 0.57
 MALA_STEP_SIZE, MALA_ADAPT_EVERY, MALA_TARGET_ACCEPTANCE = 1e-5, 100, 0.57
 AGREEMENT = 0.2            # chains of a set agree if (max - min) / mean of their test errors <= 0.2
 
 
 def mnist_available() -> bool:
-    """Whether data/mnist.pkl.gz exists (data/get_mnist.sh, or a copy of the file the PRX used)."""
+    """Whether data/mnist.pkl.gz exists (written by python data/get_mnist.py)."""
     return os.path.exists(MNIST_FILE)
 
 
@@ -152,9 +152,9 @@ def theory_point(config: Config, n_starts: int = 1, root: str = store.RESULTS) -
 
 @functools.lru_cache(maxsize=None)
 def posterior_mean_theory(config: Config, θ: tuple[float, ...]) -> dict:
-    """The theory's error of the posterior-mean prediction and its posterior variance at a stored θ (PRX Fig. 11).
+    """The theory's error of the posterior-mean prediction and its posterior variance at a stored θ (Fig. 11).
 
-    ε_test = mean_error + variance (PRX eq:eps): theory.prediction gives the mean and variance of the Gaussian-process
+    ε_test = mean_error + variance (eq:eps): theory.prediction gives the mean and variance of the Gaussian-process
     prediction on the observed test outputs; mean_error = ε_test - mean(variance) (= mean((mean - y_test)^2)). Not for the task "pulse" of linear units, whose ε_test is the analytic average.
 
     Args:
@@ -173,7 +173,7 @@ def posterior_mean_theory(config: Config, θ: tuple[float, ...]) -> dict:
     return dict(mean_error=float(test_error) - variance, variance=variance, test_error=float(test_error))
 
 
-# finite-width theory spectra (PRX Figs. 4, 5b, 7b, 12c; App. B.2, F): 80 networks, one every 25 MALA iterations of θ after
+# finite-width theory spectra (Figs. 4, 5b, 7b, 12c; App. B.2, F): 80 networks, one every 25 MALA iterations of θ after
 # 500 of burn-in
 FINITE_WIDTH = dict(n_keep=80, thin=25, burn_in=500, seed=0)
 
@@ -187,11 +187,11 @@ def finite_width_spectrum(config: Config, n_starts: int = 1, root: str = store.R
     saddle point of `theory_point`), and one network is drawn given each kept θ (observables.finite_width_spectra).
 
     Args:
-        config: linear units (nonlinear units with gaussian_equivalence: PRX Fig. 7b).
+        config: linear units (nonlinear units with gaussian_equivalence: Fig. 7b).
         n_starts: starts of the saddle point used as the start of the search for the mode.
         root: directory of the tables.
         gaussian_equivalence: for nonlinear units, sample θ with the Ψ of the Gaussian equivalence (observables.finite_width_θ).
-        sampler_seed: seed of the keys of the θ chain and of the networks (PRX Fig. 5b: one per α).
+        sampler_seed: seed of the keys of the θ chain and of the networks (Fig. 5b: one per α).
 
     Returns:
         Values dict: λ_J (n_keep, N) complex, θ (n_keep, T(T+1)/2), mode, saddle (θ*), acceptance, step_size, settings.
@@ -224,8 +224,8 @@ def stored_finite_width(config: Config, root: str = store.RESULTS,
 class ChainJob(NamedTuple):
     """One chain: chain c of training set config, n_steps iterations, and what to record besides the test error.
 
-    sampler: "hmc" (every PRX figure but Fig. 3) or "mala" (Fig. 3); start: "map" or "prior", None for the shared
-    CHAIN_STARTS[c]; record_every: iterations between records (HMC: 100); precision: "float64" (the PRX) or
+    sampler: "hmc" (every figure of the paper but Fig. 3) or "mala" (Fig. 3); start: "map" or "prior", None for the shared
+    CHAIN_STARTS[c]; record_every: iterations between records (HMC: 100); precision: "float64" (the paper) or
     "float32" (--float32, HMC only).
     with_spectrum: the eigenvalues of J/sqrt(N) at every record; with_gains: the measured gains on the test sequences
     at every record (observables.measured_gains); record_outputs: indices of test sequences whose outputs are recorded
@@ -234,7 +234,7 @@ class ChainJob(NamedTuple):
     "probe_outputs" (m, T); keep_final: the last network, in its own table "hmc_final" (a few MB per chain, kept out
     of "hmc_chain", which every figure reads); with_mean_output: the outputs on every test sequence averaged over the
     records of the chain, stored as its deviation from the target on the observed steps, "mean_output_deviation", and
-    the squared error of this posterior-mean prediction, "mean_output_error" (PRX Fig. 11, App. D; a mean over the
+    the squared error of this posterior-mean prediction, "mean_output_error" (Fig. 11, App. D; a mean over the
     records after burn-in, 80 per chain at 12000 iterations).
     """
 
@@ -455,11 +455,11 @@ def _save_chain(job: ChainJob, chain: samplers.Chain, data: tasks.Data, root: st
 
 
 def posterior_mean_prediction(test_outputs: np.ndarray, y_test: np.ndarray, config: Config) -> dict:
-    """The posterior-mean prediction of a chain and its error (PRX Fig. 11, App. D).
+    """The posterior-mean prediction of a chain and its error (Fig. 11, App. D).
 
     mean_test_outputs = mean over records of y(t) on each test sequence; mean_output_deviation = mean_test_outputs - y*
     on the observed steps; mean_output_error = mean over test sequences and observed steps of its square. The test
-    error ε_test (PRX eq:eps) is this error plus the variance of the outputs over the records.
+    error ε_test (eq:eps) is this error plus the variance of the outputs over the records.
 
     Notes:
         The error of one chain's mean output is biased upward by the posterior variance over the effective number of
@@ -479,7 +479,7 @@ def posterior_mean_prediction(test_outputs: np.ndarray, y_test: np.ndarray, conf
 
 
 def cross_chain_mean_error(deviations: list[np.ndarray]) -> float:
-    """Unbiased estimate of the error of the posterior-mean prediction from independent chains (PRX Fig. 11).
+    """Unbiased estimate of the error of the posterior-mean prediction from independent chains (Fig. 11).
 
     ε_mean = mean over pairs of chains A != B of mean_entries (ȳ_A - y*)(ȳ_B - y*)
            = mean_entries [(Σ_A d_A)^2 - Σ_A d_A^2] / (C (C - 1)),   d_A = ȳ_A - y*.
@@ -562,8 +562,8 @@ def simulated_point(α: float, configs: list[Config], n_steps: int = 12000, fiel
                     **needed) -> SimulatedPoint | None:
     """The point at α from the stored chains of the training sets `configs`; None unless all chains exist.
 
-    field: "test_error" (the mean over records of the error of each sampled network, PRX eq:eps, averaged over the
-    chains of a set) or "mean_output_error" (the error of the posterior-mean prediction, PRX Fig. 11, from the chains
+    field: "test_error" (the mean over records of the error of each sampled network, eq:eps, averaged over the
+    chains of a set) or "mean_output_error" (the error of the posterior-mean prediction, Fig. 11, from the chains
     of a set by cross_chain_mean_error; needs with_mean_output=True in `needed`). needed: the records the chains must
     have (as in `stored_chains`). The agreement of the chains (low, high, agree) is judged on test_error either way.
     """

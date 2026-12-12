@@ -1,4 +1,4 @@
-# rnnbayes: versions used for the PRX
+# rnnbayes: versions used for the paper
 numpy>=2.3
 scipy>=1.16
 jax>=0.11

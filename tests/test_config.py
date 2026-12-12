@@ -8,7 +8,7 @@ from rnnbayes.config import Config
 
 
 def test_derived_quantities_follow_the_euler_map():
-    """a = 1 - dt, g_tilde = dt g, α = P/N (PRX Sec. II, eq:model)."""
+    """a = 1 - dt, g_tilde = dt g, α = P/N (Sec. II, eq:model)."""
     config = Config(N=200, P=50, g=0.9, dt=0.5)
     assert config.a == 0.5
     assert config.g_tilde == 0.45
@@ -94,8 +94,8 @@ def test_key_is_pinned():
     assert Config(N=200, P=200, task="delay").key() == "f1de9be04fa6"
 
 
-def test_default_gain_is_the_prx_gain():
-    """g = 0.9 by default (the gain of the PRX experiments; new runs never use g = 1)."""
+def test_default_gain_is_the_paper_gain():
+    """g = 0.9 by default (the gain of the paper's experiments; new runs never use g = 1)."""
     assert Config().g == 0.9
 
 
@@ -142,6 +142,6 @@ def test_seeds_per_α():
 
 
 def test_observed_steps():
-    """Array indices t - 1 of the steps with a target: all T, or only t = T (sequential MNIST, PRX App. D.1)."""
+    """Array indices t - 1 of the steps with a target: all T, or only t = T (sequential MNIST, App. D.1)."""
     np.testing.assert_array_equal(Config(N=10, P=10, T=5).observed_steps, np.arange(5))
     np.testing.assert_array_equal(Config(N=10, P=10, T=5, observed="last").observed_steps, [4])

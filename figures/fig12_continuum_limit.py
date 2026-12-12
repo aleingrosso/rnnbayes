@@ -1,4 +1,4 @@
-"""PRX Fig. 12 (fig:ct, ct_pulse.pdf, App. E): continuum limit of a linear network trained on a single pulse.
+"""Fig. 12 (fig:ct, ct_pulse.pdf, App. E): continuum limit of a linear network trained on a single pulse.
 
 Teacher defined in physical time, the damped oscillation exp(-0.2 τ) cos(1.5 τ) for τ = (t - 1) Δt <= 8 (task "damped");
 g = 0.9, α = 2, β = 1000 Δt (the likelihood has a limit as Δt -> 0); the Euler step Δt = 0.5 ... 0.0625 is refined at
@@ -11,7 +11,7 @@ at N = 200 on training set 0 at Δt = 0.25 and 0.125.
         chain 0 at Δt = 0.125, same pulse and normalization.
     (c) the learned pair of J/sqrt(N) at the sampled steps: the theory at the width and on the training set of the
         sampled networks (N = 200, set 0), the mean of the upper outliers (|λ_J| > 1.15) of the networks drawn from the
-        finite-width law of the kernel (runs.finite_width_spectrum, PRX App. B.2; isolated, s.d. ~1e-3: open rings,
+        finite-width law of the kernel (runs.finite_width_spectrum, App. B.2; isolated, s.d. ~1e-3: open rings,
         colour = Δt); the teacher pole of each sampled step (small +) and of continuous time, (1 + s)/g with
         s = -0.2 + 1.5i (large +), sampled outliers (diamonds, mean ± s.d.) and the sampled bulk (grey), the unit
         circle (dashed). No learned eigenvalue λ_c is drawn.
@@ -20,7 +20,7 @@ at N = 200 on training set 0 at Δt = 0.25 and 0.125.
         (dashed), sampled networks (circles, mean over chains; a cross with the range over chains if they differ by
         more than 20%).
 
-Theory with 3 starts; teacher normalized to |u⋆|^2 = N0 (PRX App. F). The chains are the shared ones of runs.py (4 chains, 2 MAP and 2 prior starts, 12000
+Theory with 3 starts; teacher normalized to |u⋆|^2 = N0 (App. F). The chains are the shared ones of runs.py (4 chains, 2 MAP and 2 prior starts, 12000
 iterations); the test pulse is chosen among all 200 test pulses.
 
 Runs (M3 Ultra, CPU, idle machine): theory ~5 min; finite-width rings (MALA on θ at N = 200, T = 33 and 65) up to
@@ -29,7 +29,7 @@ iteration at Δt = 0.25 and 0.125 (3.3 h and 6 h per chain, ~37 h serial). JAX j
 jobs run.
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig12_continuum_limit [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig12_continuum_limit [--sample] [--workers 1]
 Output: output/ct_pulse.pdf.
 """
 import argparse

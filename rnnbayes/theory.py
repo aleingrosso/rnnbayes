@@ -1,27 +1,27 @@
 """The theory: the saddle point of the free energy over the kernel, and the Gaussian-process prediction it implies.
 
-Free energy per training set (PRX Sec. III A, eq:ZQ; Sec. III B, eq:summary; θ the Arnoldi coordinates of `kernel`, not the PRX θ = (J, U, V)):
+Free energy per training set (Sec. III A, eq:ZQ; Sec. III B, eq:summary; θ the Arnoldi coordinates of `kernel`, not the paper's θ = (J, U, V)):
 
     F(θ) = N R(θ) + Ψ(θ)/2,    R = -𝒜 (the rate),    Ψ = y⋆^T K^{-1} y⋆ + log det K,    K = Σ(θ) + I/β,
 
 minimized over θ. Σ(θ) is the output covariance of the training outputs that are compared with a target: every step,
-or only the last one for Config.observed = "last" (sequential MNIST, PRX App. D.1), and the test error is averaged
+or only the last one for Config.observed = "last" (sequential MNIST, App. D.1), and the test error is averaged
 over the same steps. Three exact forms of Ψ are used, chosen by `solve`:
 
     dense         nonlinear units: Σ = Σ^φ(Q_v(θ)) of the Gaussian equivalence (`equivalence`), a (PT, PT) Cholesky.
     weight space  linear units: Σ_Q = X X^T with X[(μ t), (i, m)] = sum_{s<=t} (L_Q)_{t-s, m} ξ^μ_i(s),
                   Q = L_Q L_Q^T (`kernel.kernel_factor`), so by
                   Woodbury Ψ = β|y|^2 - β^2 z^T H^{-1} z + log det H - PT log β, z = X^T y, H = I + β X^T X
-                  ((N0 T, N0 T): cost independent of P; PRX App. F, which evaluates the task energy exactly in the
+                  ((N0 T, N0 T): cost independent of P; App. F, which evaluates the task energy exactly in the
                   space of the input weights, with matrices of size N0 T instead of PT).
     pulse         linear units, single input pulse: Σ_Q = G ⊗ Q, and in the eigenbasis of the Gram matrix G
-                  Ψ = sum_i [ỹ_i^T (d_i Q + I/β)^{-1} ỹ_i + log det(d_i Q + I/β)]          (PRX App. B.3, eq:fdpsi).
+                  Ψ = sum_i [ỹ_i^T (d_i Q + I/β)^{-1} ỹ_i + log det(d_i Q + I/β)]          (App. B.3, eq:fdpsi).
 
 The prediction on test sequences is the posterior of the Gaussian process with the saddle-point kernel: mean
-Σ⋆ K^{-1} y⋆, variance diag(Σ⋆⋆ - Σ⋆ K^{-1} Σ⋆^T) (PRX App. B.3, eq:lin-pred), and the test error ε_test (PRX Sec. II, eq:eps; App. B.3, eq:lin-eps-def) is the
+Σ⋆ K^{-1} y⋆, variance diag(Σ⋆⋆ - Σ⋆ K^{-1} Σ⋆^T) (App. B.3, eq:lin-pred), and the test error ε_test (Sec. II, eq:eps; App. B.3, eq:lin-eps-def) is the
 mean squared error of the mean plus the mean variance. For the single pulse with its cosine teacher (task "pulse")
-the test error is instead the analytic average over isotropic test pulses, PRX App. B.3, eq:lin-eps (`pulse_test_error`), as in
-the PRX, with the teacher vector of the data (Data.u); the test pulses then serve only the predicted outputs. The "lazy" error is the same at θ = 0, Q = K_0: the
+the test error is instead the analytic average over isotropic test pulses, App. B.3, eq:lin-eps (`pulse_test_error`), as in
+the paper, with the teacher vector of the data (Data.u); the test pulses then serve only the predicted outputs. The "lazy" error is the same at θ = 0, Q = K_0: the
 infinite-width limit.
 
 Deliberately not here: sampling the network (`samplers`), spectra and other observables (`observables`), files.
@@ -42,7 +42,7 @@ Public, in reading order:
     pulse_basis           eigenbasis of the single-pulse Gram matrix
     pulse_energy          Ψ of a linear network on a single pulse
     pulse_prediction      mean, variance and test error of a linear network on single pulses, in the same eigenbasis
-    pulse_test_error      ε_test of a linear network averaged analytically over isotropic test pulses (PRX App. B.3, eq:lin-eps)
+    pulse_test_error      ε_test of a linear network averaged analytically over isotropic test pulses (App. B.3, eq:lin-eps)
     gp_prediction         mean, variance and test error from covariance blocks
     weight_space_prediction  the same for a linear network, in weight space
     weight_space_posterior   mean and full covariance of a linear network's outputs on test inputs, in weight space
@@ -72,7 +72,7 @@ class TheoryResult(NamedTuple):
         θ: (T(T+1)/2,) Arnoldi coordinates at the saddle point; Q = kernel.kernel(θ, config) (linear) or
             kernel.gain_free_kernel(θ, T) (the Q_v of the Gaussian equivalence).
         F: free energy at the saddle point.
-        test_error: test error ε_test of the saddle-point Gaussian process (PRX App. B.3, eq:lin-eps-def; for the task "pulse" its
+        test_error: test error ε_test of the saddle-point Gaussian process (App. B.3, eq:lin-eps-def; for the task "pulse" its
             analytic average over test pulses, App. B.3, eq:lin-eps).
         test_error_lazy: the same at θ = 0 (Q = K_0, the infinite-width limit).
         converged: whether L-BFGS-B reported success at the best start.
@@ -115,7 +115,7 @@ def solve(config: Config, data: Data, n_starts: int = 1, max_iterations: int = 3
 
 
 def free_energy(θ: Array, config: Config, energy: Callable[[Array], Array]) -> Array:
-    """F(θ) = N R(θ) + Ψ(θ)/2 (minus N times PRX Sec. III B, eq:summary: rate of the kernel R = -𝒜 plus the task term Ψ/2).
+    """F(θ) = N R(θ) + Ψ(θ)/2 (minus N times Sec. III B, eq:summary: rate of the kernel R = -𝒜 plus the task term Ψ/2).
 
     Args:
         θ: (T(T+1)/2,) Arnoldi coordinates.
@@ -136,14 +136,14 @@ def task_energy(config: Config, data: Data) -> Callable[[Array], Array]:
         data: training set (and test set, which the prior statistics of the Gaussian equivalence include).
 
     Returns:
-        Function of θ (T(T+1)/2,) returning the scalar Ψ (PRX Sec. III A, eq:ZQ; App. A.2, eq:app-K), jit-compatible.
+        Function of θ (T(T+1)/2,) returning the scalar Ψ (Sec. III A, eq:ZQ; App. A.2, eq:app-K), jit-compatible.
     """
     return _energy_and_predictor(config, data)[0]
 
 
 def finite_width_energy(θ: Array, config: Config, energy: Callable[[Array], Array]) -> Array:
     """E(θ) = -log p_N(θ) + Ψ(θ)/2: the exact negative log posterior of the Arnoldi coordinates of a linear network
-    at finite N, up to a constant (PRX App. A.5: the exact law of θ under the prior times the likelihood, which
+    at finite N, up to a constant (App. A.5: the exact law of θ under the prior times the likelihood, which
     depends on the network through Q(θ) only).
 
     E(θ) = F(θ) + sum_{j=0}^{T-2} (j+1) log s_j + const,    F = N R(θ) + Ψ(θ)/2 (`free_energy`),
@@ -216,7 +216,7 @@ def saddle_point(F: Callable[[Array], Array], n_theta: int, n_starts: int = 1, m
 
 
 def data_energy(Σ: Array, y: Array, β: float) -> Array:
-    """Ψ = y^T K^{-1} y + log det K, K = Σ + I/β (PRX Sec. III A, eq:ZQ; App. A.2, eq:app-K, eq:app-ZQ), by Cholesky.
+    """Ψ = y^T K^{-1} y + log det K, K = Σ + I/β (Sec. III A, eq:ZQ; App. A.2, eq:app-K, eq:app-ZQ), by Cholesky.
 
     Args:
         Σ: (n, n) output covariance on the training set.
@@ -259,7 +259,7 @@ def linear_moments(ξ: Array, y: Array, observed: np.ndarray | None = None) -> L
 
 
 def weight_space_energy(L_Q: Array, moments: LinearMoments, β: float) -> Array:
-    """Ψ of a linear network in the N0 T-dimensional input-weight space (PRX App. F; Woodbury, see the module docstring).
+    """Ψ of a linear network in the N0 T-dimensional input-weight space (App. F; Woodbury, see the module docstring).
 
     Ψ = β|y|^2 - β^2 z^T H^{-1} z + log det H - n log β,  H = I + β X^T X,  z = X^T y,  n = P n_obs
 
@@ -294,7 +294,7 @@ class PulseBasis(NamedTuple):
 
 
 def pulse_basis(ξ: Array, y: Array) -> PulseBasis:
-    """Eigen-decomposition of the single-pulse Gram matrix and the rotated targets (PRX App. B.3, eq:lin-pulse to eq:fdpsi).
+    """Eigen-decomposition of the single-pulse Gram matrix and the rotated targets (App. B.3, eq:lin-pulse to eq:fdpsi).
 
     Args:
         ξ: (P, T, N0) inputs with only ξ(1) nonzero.
@@ -308,7 +308,7 @@ def pulse_basis(ξ: Array, y: Array) -> PulseBasis:
 
 
 def pulse_energy(Q: Array, basis: PulseBasis, β: float) -> Array:
-    """Ψ = sum_i [ỹ_i^T (d_i Q + I/β)^{-1} ỹ_i + log det(d_i Q + I/β)] for a single pulse (PRX App. B.3, eq:fdpsi).
+    """Ψ = sum_i [ỹ_i^T (d_i Q + I/β)^{-1} ỹ_i + log det(d_i Q + I/β)] for a single pulse (App. B.3, eq:fdpsi).
 
     Args:
         Q: (T, T) kernel of the back-propagated readouts.
@@ -360,11 +360,11 @@ def pulse_test_error(Q: Array, basis: PulseBasis, ξ: Array, u: Array, c: Array,
     """Test error of a posterior draw of a linear network trained on single pulses, averaged over isotropic test pulses.
 
     ε_test = 1/(T N0) { sum_{i: d_i > 0} [κ_i^2/β^2 c^T K_i^{-2} c + tr(Q K_i^{-1})/β]
-                        + (N0 - r) tr Q + |c|^2 (|u|^2 - sum_{i: d_i > 0} κ_i^2) }                  (PRX App. B.3, eq:lin-eps)
+                        + (N0 - r) tr Q + |c|^2 (|u|^2 - sum_{i: d_i > 0} κ_i^2) }                  (App. B.3, eq:lin-eps)
 
     with K_i = d_i Q + I/β, κ_i = s_i . u the projection of the teacher on the left singular vector s_i = X o_i/sqrt(d_i)
     of the pulse matrix X = [ξ^1(1), ..., ξ^P(1)], and r the number of nonzero d_i. Assumes the teacher
-    y(t) = c_{t-1} u . ξ(1) and test pulses with E[ξ ξ^T] = I/N0 (PRX App. B.3).
+    y(t) = c_{t-1} u . ξ(1) and test pulses with E[ξ ξ^T] = I/N0 (App. B.3).
 
     Args:
         Q: (T, T) kernel.
@@ -395,9 +395,9 @@ def pulse_test_error(Q: Array, basis: PulseBasis, ξ: Array, u: Array, c: Array,
 
 def gp_prediction(Σ_train: Array, Σ_cross: Array, Σ_test_diagonal: Array, y: Array, y_test: Array,
                   β: float) -> tuple[Array, Array, float]:
-    """Posterior of the Gaussian process with noise 1/β on test points (PRX App. B.3).
+    """Posterior of the Gaussian process with noise 1/β on test points (App. B.3).
 
-    mean = Σ⋆ K^{-1} y⋆,  variance = diag Σ⋆⋆ - diag(Σ⋆ K^{-1} Σ⋆^T) (PRX App. B.3, eq:lin-pred),  error = mean((mean - y_test)^2) + mean(variance)
+    mean = Σ⋆ K^{-1} y⋆,  variance = diag Σ⋆⋆ - diag(Σ⋆ K^{-1} Σ⋆^T) (App. B.3, eq:lin-pred),  error = mean((mean - y_test)^2) + mean(variance)
 
     Args:
         Σ_train: (n, n) training covariance.
@@ -445,7 +445,7 @@ def weight_space_prediction(L_Q: Array, moments: LinearMoments, ξ_test: Array, 
 def weight_space_posterior(L_Q: Array, moments: LinearMoments, ξ_test: Array, β: float) -> tuple[Array, Array]:
     """Posterior mean and covariance of the outputs on test inputs, linear network at kernel Q = L_Q L_Q^T, in weight space.
 
-    mean = β X_⋆ H^{-1} z,  covariance = X_⋆ H^{-1} X_⋆^T,  H = I + β X^T X      (PRX App. B.3, eq:lin-pred in weight space; the variance of
+    mean = β X_⋆ H^{-1} z,  covariance = X_⋆ H^{-1} X_⋆^T,  H = I + β X^T X      (App. B.3, eq:lin-pred in weight space; the variance of
     `weight_space_prediction` is the diagonal of this covariance)
 
     Args:
@@ -475,7 +475,7 @@ def prediction(config: Config, data: Data, θ: Array) -> tuple[Array, Array, flo
     Returns:
         (mean (P_test n_obs,), variance (P_test n_obs,), test error ε_test) on the observed steps (n_obs = T unless
         config.observed = "last"), flattened as ν n_obs + j. For the task "pulse"
-        ε_test is the analytic average over test pulses (PRX App. B.3, eq:lin-eps), not the average of mean and variance on the
+        ε_test is the analytic average over test pulses (App. B.3, eq:lin-eps), not the average of mean and variance on the
         test batch.
     """
     return _energy_and_predictor(config, data, full=True)[1](θ)
@@ -489,7 +489,7 @@ def test_error_function(config: Config, data: Data) -> Callable[[Array], float]:
         data: training and test sets.
 
     Returns:
-        Function of θ (T(T+1)/2,) returning ε_test (task "pulse": PRX App. B.3, eq:lin-eps).
+        Function of θ (T(T+1)/2,) returning ε_test (task "pulse": App. B.3, eq:lin-eps).
     """
     return _energy_and_predictor(config, data)[1]
 
@@ -507,7 +507,7 @@ def _energy_and_predictor(config: Config, data: Data, full: bool = False) -> tup
 
         basis = pulse_basis(data.ξ, y)
         if config.task == "pulse" and data.u is None:
-            raise ValueError("the single-pulse test error (PRX App. B.3, eq:lin-eps) needs the teacher vector of the data, data.u; "
+            raise ValueError("the single-pulse test error (App. B.3, eq:lin-eps) needs the teacher vector of the data, data.u; "
                              "build the data with tasks.make_data")
 
         def predict_pulse(θ: Array):

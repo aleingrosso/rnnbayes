@@ -4,9 +4,9 @@ A `Config` says *what* is computed (which network, which data, which theory); ho
 is drawn is not part of it. Every other module takes a `Config` (or a few of its numbers) instead of reading
 environment variables or module constants, and `store` uses `Config.key()` to find results already computed.
 
-The network is the leaky network of PRX Sec. II, eq:model, h(t) = a h(t-1) + (g_tilde/sqrt(N)) J φ(h(t-1)) + U ξ(t), with
+The network is the leaky network of Sec. II, eq:model, h(t) = a h(t-1) + (g_tilde/sqrt(N)) J φ(h(t-1)) + U ξ(t), with
 leak a and coupling strength g_tilde = (1 - a) g. Config stores dt = 1 - a, which is the Euler step Δt of the
-continuous-time network (PRX Sec. II, App. E); α = P / N (PRX Sec. II, where α = P / N0 and N0 = N).
+continuous-time network (Sec. II, App. E); α = P / N (Sec. II, where α = P / N0 and N0 = N).
 
 Deliberately not here: task-specific teacher parameters (in `tasks`), sampler settings (passed to `samplers`), and
 plotting choices (in the figure scripts).
@@ -30,7 +30,7 @@ import numpy as np
 UNITS = ("lin", "erf", "relu")
 EQUIVALENCES = ("sur", "old")
 DAMPED_TASKS = ("pulse", "seq", "hm", "smooth")   # teachers r^k cos(π k/2) (smooth: r^k cos(π k dt)), r = teacher_damping
-PRX_DAMPING = 0.85                                 # r of the PRX teacher 0.85^k cos(π k/2), poles ±0.85i (PRX Table I)
+TEACHER_DAMPING = 0.85                             # r of the paper's teacher 0.85^k cos(π k/2), poles ±0.85i (Table I)
 TEACHER_NORMS = ("unit", "drawn")
 OBSERVED = ("all", "last")
 SEED_PER_α_DATA, SEED_PER_α_CHAINS = 1000, 10 ** 5   # seed offsets per 100 α of the option seed_per_α
@@ -47,27 +47,27 @@ class Config:
         N0: input dimension when it differs from N; None (the default of the papers) means N0 = N, and an N0 equal
             to N is stored as None. Read the input dimension as `config.input_dimension`.
         P_test: number of test sequences.
-        g: gain of the recurrent couplings; 0.9, the default, is the gain of most PRX experiments (Fig. 4 also
+        g: gain of the recurrent couplings; 0.9, the default, is the gain of most experiments of the paper (Fig. 4 also
             uses g = 0.4 and 0.5; never g = 1 in new runs).
-        dt: 1 - a, the leak a = 1 - dt (the Euler step Δt of PRX App. E). The PRX uses a = 0.5, a = 0.75 in Figs. 1 and 3,
+        dt: 1 - a, the leak a = 1 - dt (the Euler step Δt of App. E). The paper uses a = 0.5, a = 0.75 in Figs. 1 and 3,
             and a = 1 - Δt at four step sizes in Fig. 12.
         β: likelihood precision (inverse temperature of the training error).
-        κ: activity cost κ sum_{μ,t} |h^μ(t)|^2 added to the energy (not in the PRX);
-            0, the default, is the PRX model.
+        κ: activity cost κ sum_{μ,t} |h^μ(t)|^2 added to the energy (not in the paper);
+            0, the default, is the paper's model.
         units: unit nonlinearity φ, one of "lin", "erf" (erf(sqrt(π) h / 2)), "relu".
         task: name of the inputs-and-teacher setting; checked by `tasks`, which defines the names.
         input_scale: amplitude of the inputs of the task "smooth"; 1 for every other task.
-        equivalence: the fixed-data Gaussian equivalence for nonlinear units, "sur" (the approximation of the PRX,
+        equivalence: the fixed-data Gaussian equivalence for nonlinear units, "sur" (the approximation of the paper,
             App. A.6-A.7) or "old" (an earlier variant, kept for comparison; residuals as additional inputs).
-        teacher_norm: the teacher direction u⋆, "unit" (normalized to |u⋆|^2 = its dimension; PRX Figs. 4, 5a,c, 12)
-            or "drawn" (the Gaussian draw as it comes, |u⋆|^2/N0 = 1.17-1.27; PRX Figs. 2a, 3, 5b, 7, 8 and the
+        teacher_norm: the teacher direction u⋆, "unit" (normalized to |u⋆|^2 = its dimension; Figs. 4, 5a,c, 12)
+            or "drawn" (the Gaussian draw as it comes, |u⋆|^2/N0 = 1.17-1.27; Figs. 2a, 3, 5b, 7, 8 and the
             single-pulse spectrum of Fig. 4a; App. F). See `tasks` for the draws.
         teacher_damping: r of the damped teacher c_k = r^k cos(π k/2) of the tasks in DAMPED_TASKS ("pulse", "seq",
             "hm"; "smooth": r^k cos(π k dt)), 0 < r < 1 so that the poles ±r i lie inside the unit circle; the
-            default 0.85 is the teacher of the PRX (Table I, poles ±0.85i; Figs. 2a, 4a,e, 5, 7, 8a,b). Tasks
+            default 0.85 is the teacher of the paper (Table I, poles ±0.85i; Figs. 2a, 4a,e, 5, 7, 8a,b). Tasks
             with another filter do not use it and keep the default.
         observed: the steps whose outputs are compared with a target: "all" (the default), or "last", only t = T
-            (sequential MNIST, label at the last step, PRX App. D.1). The likelihood, the training and test errors
+            (sequential MNIST, label at the last step, App. D.1). The likelihood, the training and test errors
             and the theory's output covariance use the observed steps only.
         seed: seed of the training and test data.
         seed_per_α: False (the default): the data are drawn from `seed` at every α (common random numbers across
@@ -89,7 +89,7 @@ class Config:
     input_scale: float = 1.0
     equivalence: str = "sur"
     teacher_norm: str = "unit"
-    teacher_damping: float = PRX_DAMPING
+    teacher_damping: float = TEACHER_DAMPING
     observed: str = "all"
     seed: int = 0
     seed_per_α: bool = False
@@ -104,17 +104,17 @@ class Config:
 
     @property
     def input_dimension(self) -> int:
-        """N0, the input dimension (PRX Sec. II): N unless set otherwise."""
+        """N0, the input dimension (Sec. II): N unless set otherwise."""
         return self.N if self.N0 is None else self.N0
 
     @property
     def a(self) -> float:
-        """Leak, a = 1 - dt (PRX Sec. II, eq:model, eq:euler)."""
+        """Leak, a = 1 - dt (Sec. II, eq:model, eq:euler)."""
         return 1.0 - self.dt
 
     @property
     def g_tilde(self) -> float:
-        """Coupling strength, g_tilde = (1 - a) g = dt * g (PRX Sec. II, eq:model)."""
+        """Coupling strength, g_tilde = (1 - a) g = dt * g (Sec. II, eq:model)."""
         return self.dt * self.g
 
     @property
@@ -124,7 +124,7 @@ class Config:
 
     @property
     def α(self) -> float:
-        """α = P / N, training sequences per neuron (PRX Sec. II, α = P / N0 with N0 = N)."""
+        """α = P / N, training sequences per neuron (Sec. II, α = P / N0 with N0 = N)."""
         return self.P / self.N
 
     @property
@@ -185,8 +185,8 @@ def _check_settings(config: Config) -> None:
         raise ValueError(f"teacher_damping must be in (0, 1), poles strictly inside the unit circle, "
                          f"got {config.teacher_damping}")
 
-    if config.teacher_damping != PRX_DAMPING and config.task not in DAMPED_TASKS:
-        raise ValueError(f"teacher_damping applies to the tasks {DAMPED_TASKS} only; leave it at {PRX_DAMPING} "
+    if config.teacher_damping != TEACHER_DAMPING and config.task not in DAMPED_TASKS:
+        raise ValueError(f"teacher_damping applies to the tasks {DAMPED_TASKS} only; leave it at {TEACHER_DAMPING} "
                          f"for {config.task!r}")
 
     if config.observed not in OBSERVED:

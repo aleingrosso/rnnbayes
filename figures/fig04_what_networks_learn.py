@@ -1,11 +1,11 @@
-"""PRX Fig. 4 (fig:tasks, tasks_b500.pdf): what trained linear networks learn.
+"""Fig. 4 (fig:tasks, tasks_b500.pdf): what trained linear networks learn.
 
 Four columns: the single pulse (damped oscillation 0.85^k cos(π k/2)), sequential MNIST (linear units, label at the
 last step, β = 100), delayed recall (g = 0.5) and leaky integration at g = 0.4 and 0.9 (pole outside and inside the
 bulk). Every column but MNIST at β = 500.
     top     eigenvalues of J/sqrt(N): trained networks (dots, larger outside the display edge 1 + 2.1/sqrt(N)), the
             finite-width theory at the same width (80 networks drawn from the exact finite-N law of the kernel,
-            PRX App. B.2; runs.finite_width_spectrum), summarized as in App. B.2: black rings where the same isolated
+            App. B.2; runs.finite_width_spectrum), summarized as in App. B.2: black rings where the same isolated
             outlier appears in these networks, contours around the spread groups (observables.outlier_groups);
             teacher poles (crosses), unit disc (grey) and the stability boundary |a + g̃ λ_J| = 1 of one mode
             (dotted, one per gain); single pulse at α = 2 on its own training set with the teacher as drawn
@@ -15,9 +15,9 @@ bulk). Every column but MNIST at β = 500.
             (dashed, θ = 0), trained networks (filled symbols, mean ± s.e. over sets; a cross with the range over
             chains where the chains of a set disagree by more than 20%)
 
-Settings (PRX App. B.4, Table I; App. D.1 for MNIST; App. F):
+Settings (App. B.4, Table I; App. D.1 for MNIST; App. F):
     pulse  N = N0 = 200, T = 4, g = 0.9, filter 0.85^k cos(π k/2), 300 test sequences (for the trained networks; the
-           theory's test error is the analytic average over test pulses, PRX App. B.3, eq:lin-eps); theory on 24 sets,
+           theory's test error is the analytic average over test pulses, App. B.3, eq:lin-eps); theory on 24 sets,
            simulations on 3 (sets 0-2 of the theory); an independent training set and independent chain keys at
            every α (Config.seed_per_α); teacher |u⋆|^2 = N0
     pulse spectrum  a separate training set (App. F): α = 2, seed 0, 200 test sequences,
@@ -40,7 +40,7 @@ rerun computes what is missing; --plot-only computes nothing and draws what is s
 The MNIST column needs data/mnist.pkl.gz.
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig04_what_networks_learn [--plot-only] [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn [--plot-only] [--sample] [--workers 1]
 Output: output/tasks_b500.pdf.
 """
 import argparse
@@ -57,7 +57,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from scipy.stats import gaussian_kde  # noqa: E402
 
 from rnnbayes import observables, store  # noqa: E402
-from rnnbayes.config import PRX_DAMPING, Config  # noqa: E402
+from rnnbayes.config import TEACHER_DAMPING, Config  # noqa: E402
 from figures import runs  # noqa: E402
 from figures import style  # noqa: E402
 
@@ -74,9 +74,9 @@ MNIST_SIMULATION_LOADS = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
 TASK_LOADS = (0.25, 0.5, 1.0, 2.0, 4.0)
 FILENAME = "tasks_b500.pdf"
 
-# the single-pulse spectrum of (a): its own training set, teacher as drawn (PRX App. F; also Fig. 5(b))
+# the single-pulse spectrum of (a): its own training set, teacher as drawn (App. F; also Fig. 5(b))
 PULSE_SPECTRUM = Config(N=200, P=400, T=4, g=0.9, dt=dt, β=500.0, P_test=200, task="pulse", teacher_norm="drawn",
-                        teacher_damping=PRX_DAMPING, seed=0)
+                        teacher_damping=TEACHER_DAMPING, seed=0)
 CONTOUR_MASS = 0.8         # a spread group of the finite-width theory is drawn as the contour enclosing 80% of it
 
 
@@ -98,7 +98,7 @@ class Curve(NamedTuple):
     spectrum_load: float = 4.0
     n_starts: int = 4
     β: float = 500.0
-    teacher_damping: float = PRX_DAMPING
+    teacher_damping: float = TEACHER_DAMPING
     observed: str = "all"
     seed_per_α: bool = False               # an independent training set and chain keys at every α (single pulse)
 
@@ -219,7 +219,7 @@ def simulated_points(curve: Curve) -> list[runs.SimulatedPoint]:
 def sampled_spectrum(curve: Curve) -> np.ndarray:
     """Eigenvalues of J/sqrt(N) of the recorded networks of the spectrum set (empty if its chains are not stored).
 
-    The last SPECTRUM_RECORDS records of each of the four chains: 200 networks (PRX Fig. 4 caption).
+    The last SPECTRUM_RECORDS records of each of the four chains: 200 networks (Fig. 4 caption).
     """
     chains = runs.stored_chains(spectrum_config(curve), with_spectrum=True)
     if not chains:
@@ -264,7 +264,7 @@ def draw_spectrum(axis, curve: Curve, missing: list[str]) -> None:
 
 
 def draw_theory_outliers(axis, λ_theory: np.ndarray, edge: float) -> None:
-    """The outliers of the finite-width networks (n_networks, N) as in PRX App. B.2: a black ring at the mean of
+    """The outliers of the finite-width networks (n_networks, N) as in App. B.2: a black ring at the mean of
     each isolated outlier, and the contour of a Gaussian kernel density estimate that encloses CONTOUR_MASS of each
     spread group (observables.outlier_groups)."""
     for group in observables.outlier_groups(λ_theory, edge):

@@ -65,7 +65,7 @@ def test_rows_stored_without_records_count_by_their_fields(tmp_path):
     assert runs.stored_chains(CONFIG, root=root, record_outputs=(0,)) == []
 
 
-def test_hmc_settings_of_the_prx_chains():
+def test_hmc_settings_of_the_paper_chains():
     """The settings of a default HMC chain are the dict every stored chain carries (no "sampler" entry), so new jobs
     find the chains already run; an explicit start equal to the shared one is the same chain."""
     expected = dict(n_steps=12000, n_leapfrog=20, burn_in=4000, record_every=100, step_size=1e-3, chain=2, start="prior")
@@ -75,7 +75,7 @@ def test_hmc_settings_of_the_prx_chains():
 
 
 def test_mala_chains_and_other_starts_are_other_chains(tmp_path):
-    """A MALA chain (PRX Fig. 3) or a MAP start where the shared start is a prior draw (PRX Fig. 7) never serves, and
+    """A MALA chain (Fig. 3) or a MAP start where the shared start is a prior draw (Fig. 7) never serves, and
     is never served by, the shared HMC chain of the same index."""
     root = str(tmp_path)
     hmc, mala = runs.ChainJob(CONFIG, 2), runs.ChainJob(CONFIG, 2, 4800, sampler="mala", start="map", record_every=32)
@@ -148,7 +148,7 @@ def test_a_chain_without_its_mean_output_does_not_serve_a_request_for_it(tmp_pat
 
 
 def test_posterior_mean_prediction_is_the_error_of_the_mean_output():
-    """ε_test = error of the mean output + variance over records (the decomposition of PRX eq:eps), on the observed
+    """ε_test = error of the mean output + variance over records (the decomposition of eq:eps), on the observed
     steps only (MNIST: the last step)."""
     rng = np.random.default_rng(0)
     outputs, y = rng.standard_normal((50, 4, 3)), rng.standard_normal((4, 3))

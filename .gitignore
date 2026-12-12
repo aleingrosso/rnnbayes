@@ -1,6 +1,6 @@
 # figures written by the scripts
 output/
-# MNIST (data/get_mnist.sh)
+# MNIST (data/get_mnist.py)
 data/*.pkl.gz
 # cluster jobs and last networks of every chain (large)
 results/jobs/

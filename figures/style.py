@@ -1,6 +1,6 @@
 """Shared look and output location of the figure scripts (no computation here).
 
-    use_paper_style()  matplotlib settings of the PRX figures (serif, 8 pt, no top/right spines)
+    use_paper_style()  matplotlib settings of the paper's figures (serif, 8 pt, no top/right spines)
     output_path(name)  output/<name>, the directory created if needed
     COLORS             the colors that carry a meaning across figures
 """
@@ -19,7 +19,7 @@ COLORS = {
 
 
 def use_paper_style() -> None:
-    """Matplotlib settings shared by the PRX figures."""
+    """Matplotlib settings shared by the paper's figures."""
     plt.rcParams.update({"font.size": 8, "font.family": "serif", "mathtext.fontset": "cm",
                          "axes.spines.top": False, "axes.spines.right": False, "axes.linewidth": 0.6,
                          "legend.frameon": False, "legend.fontsize": 6})

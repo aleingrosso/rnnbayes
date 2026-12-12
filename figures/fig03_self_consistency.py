@@ -1,4 +1,4 @@
-"""PRX Fig. 3 (fig:selfcons, selfcons.pdf): learning in a linear network: kernel, backward trajectories, predictions.
+"""Fig. 3 (fig:selfcons, selfcons.pdf): learning in a linear network: kernel, backward trajectories, predictions.
 
 Linear network, inputs at every step, teacher filter c_k = 1.5 exp(-k Δt/2) sin(2 k Δt) (task "sine"),
 T = 16, leak a = 0.75 (Δt = 0.25), N = N0 = 100, P = 60 (α = 0.6), β = 100, g = 0.9. One column, three panels:
@@ -25,7 +25,7 @@ found by theory.solve (3 starts that agree).
 Runs (M3 Ultra, CPU): theory 1 point, 3 starts, ~15 s; cached in results ("theory"). Sampling only with
 --sample, 8 MALA chains of 480000 iterations.
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig03_self_consistency [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig03_self_consistency [--sample] [--workers 1]
 Output: output/selfcons.pdf.
 """
 import argparse

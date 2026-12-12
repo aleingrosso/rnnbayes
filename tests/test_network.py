@@ -43,7 +43,7 @@ def test_units():
 
 
 def test_first_step_and_single_pulse():
-    """h(1) = U ξ(1) from h(0) = 0; for a linear network and a single pulse, h(t) = A^{t-1} U ξ(1) (PRX Sec. II, eq:euler)."""
+    """h(1) = U ξ(1) from h(0) = 0; for a linear network and a single pulse, h(t) = A^{t-1} U ξ(1) (Sec. II, eq:euler)."""
     config, weights, ξ, _ = _small_problem("lin")
     ξ = ξ.at[:, 1:, :].set(0.0)
     h = network.activities(weights, ξ, config)
@@ -54,7 +54,7 @@ def test_first_step_and_single_pulse():
 
 
 def test_linear_outputs_are_back_propagated_readouts():
-    """y(t) = sum_{s<=t} w_{t-s} . U ξ(s) / sqrt(N), with w_k = (A^T)^k V (PRX Sec. III, eq:ydirect)."""
+    """y(t) = sum_{s<=t} w_{t-s} . U ξ(s) / sqrt(N), with w_k = (A^T)^k V (Sec. III, eq:ydirect)."""
     config, weights, ξ, _ = _small_problem("lin")
     w = network.backward_readouts(weights, config)
     projections = ξ @ weights.U.T                                     # (P, T, N): U ξ(s)
@@ -122,7 +122,7 @@ def test_jit_with_static_config_gives_the_same_numbers():
 
 
 def test_energy_with_the_last_step_observed():
-    """observed = "last" (sequential MNIST, PRX App. D.1): only t = T enters the likelihood term,
+    """observed = "last" (sequential MNIST, App. D.1): only t = T enters the likelihood term,
     E_last = E_all - β/2 sum_{μ, t < T} (y - y*)^2 (1e-12)."""
     config, weights, ξ, y = _small_problem()
     last = dataclasses.replace(config, observed="last")

@@ -8,42 +8,42 @@ d = seed + 1000 round(100 α), an independent data set at every α):
     random labels    drawn from seed            = d + 13
     teacher vector   drawn from seed 1234; config.teacher_norm = "unit" normalizes it to |u|^2 = its dimension,
                      "drawn" keeps the draw (|u|^2/N0 = 1.27, 1.28, 1.17 at N0 = 100, 98, 200; 0.78 at the latent
-                     dimension d = 5 of the hidden manifold), as in PRX Figs. 2a, 3, 5b, 7, 8 and the
+                     dimension d = 5 of the hidden manifold), as in Figs. 2a, 3, 5b, 7, 8 and the
                      single-pulse spectrum of Fig. 4a (App. F)
-    task "sine" with teacher_norm "drawn": the recipe of PRX Fig. 3, one generator seeded by
+    task "sine" with teacher_norm "drawn": the recipe of Fig. 3, one generator seeded by
                      d draws the training inputs in (P, T, N0) order and then u (test inputs as above)
-The network receives ξ = x / sqrt(N0) (PRX Sec. II). The teacher is a linear filter of the projection u . ξ:
+The network receives ξ = x / sqrt(N0) (Sec. II). The teacher is a linear filter of the projection u . ξ:
 
-    y(t) = sum_{s <= t} c_{t-s} u . ξ(s),      t = 1..T                       (PRX Sec. IV, eq:teacher; App. B.4)
+    y(t) = sum_{s <= t} c_{t-s} u . ξ(s),      t = 1..T                       (Sec. IV, eq:teacher; App. B.4)
 
 and a single pulse is the case where only ξ(1) is nonzero, so that y(t) = c_{t-1} u . ξ(1).
 
 Every teacher is stable: its poles lie strictly inside the unit circle (no perfect integrator, no undamped cosine).
 
-Tasks (Config.task), with the names and figures of the PRX (Figs. 2, 4, 8, 12; Table I, App. B.4, App. D.1):
+Tasks (Config.task), with the names and figures of the paper (Figs. 2, 4, 8, 12; Table I, App. B.4, App. D.1):
     pulse    single pulse: one input at t = 1, filter r^k cos(π k / 2) with r = config.teacher_damping, by default
-             r = 0.85 (PRX_DAMPING), poles ±0.85i                             (PRX Figs. 2a, 4a,e, 5, 8a; Table I)
-    random   one input at t = 1, random Gaussian labels                         (not in the PRX)
+             r = 0.85 (TEACHER_DAMPING), poles ±0.85i                             (Figs. 2a, 4a,e, 5, 8a; Table I)
+    random   one input at t = 1, random Gaussian labels                         (not in the paper)
     damped   one input at t = 1, filter exp(-0.2 k dt) cos(1.5 k dt): a damped oscillation in physical time,
              poles e^{(-0.2 ± 1.5i) dt}; the teacher of the continuum limit, not the "damped oscillation" of the
-             single pulse                                                       (PRX App. E, Fig. 12)
-    seq      inputs at every step, filter r^k cos(π k / 2) as the pulse        (PRX Fig. 8b, r = 0.85; App. D.1)
-    slowint  slow integration: inputs at every step, filter 0.95^k             (not in the PRX)
-    delay    delayed recall: inputs at every step, filter delta_{k,3}          (PRX Figs. 2c, 4c,g; Table I)
-    osc      resonant oscillator: inputs at every step, filter 0.85^k cos(π k / 3)   (not in the PRX)
-    leak     leaky integration: inputs at every step, filter exp(-0.4 k dt)    (PRX Figs. 2d, 4d,h; Table I)
+             single pulse                                                       (App. E, Fig. 12)
+    seq      inputs at every step, filter r^k cos(π k / 2) as the pulse        (Fig. 8b, r = 0.85; App. D.1)
+    slowint  slow integration: inputs at every step, filter 0.95^k             (not in the paper)
+    delay    delayed recall: inputs at every step, filter delta_{k,3}          (Figs. 2c, 4c,g; Table I)
+    osc      resonant oscillator: inputs at every step, filter 0.85^k cos(π k / 3)   (not in the paper)
+    leak     leaky integration: inputs at every step, filter exp(-0.4 k dt)    (Figs. 2d, 4d,h; Table I)
     sine     inputs at every step, filter 1.5 exp(-k dt / 2) sin(2 k dt), poles e^{(-1/2 ± 2i) dt}
-                                                                                (PRX Fig. 3, self-consistency)
+                                                                                (Fig. 3, self-consistency)
     smooth   inputs at every step, each component a stationary Gaussian process in physical time τ = (t-1) dt
              with correlation exp(-(τ - τ')^2 / (2 τ_c^2)), τ_c = 0.5, amplitude input_scale (dt / 0.5);
              filter r^k cos(π k dt), r = config.teacher_damping, poles r e^{±iπ dt}; at dt = 0.5 the teacher of
-             the single pulse                                                  (PRX Fig. 7, App. D.1)
+             the single pulse                                                  (Fig. 7, App. D.1)
     hm       hidden manifold: inputs tanh(F c(t) / sqrt(d)) of AR(1) latents c(t), d = 5; teacher on the latents
-                                                                                (not in the PRX)
+                                                                                (not in the paper)
     mnist    sequential MNIST, not the standard benchmark: images of 0 and 1, pooled to 28 x 14 pixels and presented
              in four blocks of seven rows (T = 4, N0 = 98), label +1/-1 for digit 0/1. The label is stored at every
-             step; the PRX compares it with the output at the last step only (Config.observed = "last")
-                                                                                (PRX Figs. 2b, 4b,f, 8c; App. D.1)
+             step; the paper compares it with the output at the last step only (Config.observed = "last")
+                                                                                (Figs. 2b, 4b,f, 8c; App. D.1)
 
 Data are drawn with numpy's random generators, not jax.random keys, on purpose: a seed fixes the data independently
 of JAX and of the sampler keys. Arrays are drawn in the
@@ -56,7 +56,7 @@ Public, in reading order:
     Data              the arrays of one data set
     make_data         Config -> Data, for every task
     PULSE_TASKS       the tasks with a single input pulse at t = 1
-    PRX_DAMPING       r = 0.85 of the damped teacher of the PRX (defined in config)
+    TEACHER_DAMPING   r = 0.85 of the damped teacher of the paper (defined in config)
     teacher_filter    the filter c_k of a task
     teacher_vector    the teacher direction u, normalized (|u|^2 = its dimension) or as drawn
     filtered_teacher  y(t) = sum_s c_{t-s} u . ξ(s)
@@ -67,7 +67,7 @@ import dataclasses
 
 import numpy as np
 
-from rnnbayes.config import DAMPED_TASKS, PRX_DAMPING, TEACHER_NORMS, Config
+from rnnbayes.config import DAMPED_TASKS, TEACHER_DAMPING, TEACHER_NORMS, Config
 
 TASKS = ("pulse", "random", "damped", "seq", "slowint", "delay", "osc", "leak", "sine", "smooth", "hm", "mnist")
 SEED_OFFSET_TEST = 7
@@ -96,7 +96,7 @@ class Data:
         drive: (P, T) what the teacher filters on the training set, u . ξ(t) (hidden manifold: w . c(t) of the
             latents), so that y = sum_s c_{t-s} drive(s); None without a filtered teacher (random, mnist).
         u: (D,) the teacher vector that made y (D = N0; hidden manifold: w, D = d, on the latents); None without a
-            filtered teacher. The theory reads it from here (PRX App. B.3, eq:lin-eps), so that it uses the teacher of the data.
+            filtered teacher. The theory reads it from here (App. B.3, eq:lin-eps), so that it uses the teacher of the data.
     """
 
     ξ: np.ndarray
@@ -139,8 +139,8 @@ def make_data(config: Config, mnist: tuple[np.ndarray, np.ndarray, np.ndarray, n
     return Data(ξ, filtered_teacher(ξ, u, c), ξ_test, filtered_teacher(ξ_test, u, c), drive=ξ @ u, u=u)
 
 
-def teacher_filter(task: str, T: int, dt: float, damping: float = PRX_DAMPING) -> np.ndarray:
-    """The teacher's filter c_k, k = 0..T-1, of a task (PRX Sec. IV, eq:teacher; Table I, App. B.4).
+def teacher_filter(task: str, T: int, dt: float, damping: float = TEACHER_DAMPING) -> np.ndarray:
+    """The teacher's filter c_k, k = 0..T-1, of a task (Sec. IV, eq:teacher; Table I, App. B.4).
 
     Args:
         task: a task with a filter: pulse, seq, hm (r^k cos(π k/2)), smooth (r^k cos(π k dt)), slowint, delay, osc,
@@ -156,7 +156,7 @@ def teacher_filter(task: str, T: int, dt: float, damping: float = PRX_DAMPING) -
     if not 0.0 < damping < 1.0:
         raise ValueError(f"damping must be in (0, 1), poles strictly inside the unit circle, got {damping}")
 
-    if damping != PRX_DAMPING and task not in DAMPED_TASKS:
+    if damping != TEACHER_DAMPING and task not in DAMPED_TASKS:
         raise ValueError(f"teacher_damping applies to the tasks {DAMPED_TASKS} only, got {damping} for {task!r}")
 
     k = np.arange(T)
@@ -181,7 +181,7 @@ def teacher_filter(task: str, T: int, dt: float, damping: float = PRX_DAMPING) -
 def teacher_vector(dim: int, teacher_norm: str = "unit") -> np.ndarray:
     """The teacher direction u, a standard Gaussian draw from the fixed teacher seed, normalized or as drawn.
 
-    u ~ N(0, I_dim) from seed 1234;  "unit": u -> u sqrt(dim)/|u|, so |u|^2 = dim;  "drawn": u as it comes (PRX App. F).
+    u ~ N(0, I_dim) from seed 1234;  "unit": u -> u sqrt(dim)/|u|, so |u|^2 = dim;  "drawn": u as it comes (App. F).
 
     Args:
         dim: its dimension, N0 (or the latent dimension of the hidden manifold).
@@ -254,7 +254,7 @@ def _gaussian_inputs(n: int, config: Config, seed: int) -> np.ndarray:
 
 
 def _sine_inputs_and_teacher(config: Config) -> tuple[np.ndarray, np.ndarray]:
-    """Training inputs (P, T, N0) and teacher u (N0,) of the task "sine" as drawn for PRX Fig. 3: one generator seeded
+    """Training inputs (P, T, N0) and teacher u (N0,) of the task "sine" as drawn for Fig. 3: one generator seeded
     by config.data_seed gives the inputs x in (P, T, N0) order, ξ = x/sqrt(N0), then u ~ N(0, I) as it comes."""
     rng = np.random.default_rng(config.data_seed)
     ξ = rng.standard_normal((config.P, config.T, config.input_dimension)) / np.sqrt(config.input_dimension)
@@ -295,7 +295,7 @@ def _ar1_latents(n: int, T: int, seed: int) -> np.ndarray:
 
 
 def mnist_training_images(config: Config, train_x: np.ndarray, train_y: np.ndarray) -> np.ndarray:
-    """The pooled training images of sequential MNIST before centring and scaling, for drawing (PRX Fig. 2b).
+    """The pooled training images of sequential MNIST before centring and scaling, for drawing (Fig. 2b).
 
     Args:
         config: uses P, T and data_seed (the same images as make_data).
@@ -316,9 +316,9 @@ def _mnist_training_choice(config: Config, train_y: np.ndarray) -> np.ndarray:
 
 def _mnist_data(config: Config, train_x: np.ndarray, train_y: np.ndarray, test_x: np.ndarray,
                 test_y: np.ndarray) -> Data:
-    """Sequential MNIST (PRX App. D.1), digits 0 (+1) vs 1 (-1): P training and P_test test images, centred, scaled.
+    """Sequential MNIST (App. D.1), digits 0 (+1) vs 1 (-1): P training and P_test test images, centred, scaled.
 
-    The label is stored at every step; with Config.observed = "last" (the PRX) only the last step enters the
+    The label is stored at every step; with Config.observed = "last" (the paper) only the last step enters the
     likelihood and the errors. The training images are drawn from config.data_seed, the test images from the fixed SEED_MNIST_TEST, so every
     training set is evaluated on the same test images.
     """

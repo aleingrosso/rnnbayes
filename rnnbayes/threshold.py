@@ -1,19 +1,19 @@
 """The spectral threshold of the single pulse: the leading learned eigenvalue λ_c, and the α_c (= P/N0) where |λ_c| = 1.
 
 For the single pulse the data enter the free energy only through the eigenvalues d of the pulse Gram matrix and the
-rotated targets (PRX App. B.3, eq:fdpsi). For isotropic inputs and a teacher y(t) = c_{t-1} u . ξ(1) with |u|^2 = N0, Ψ/N has a
-deterministic large-N limit, the Marchenko-Pastur average (PRX App. B.1, the large-N curves of Fig. 5a,c):
+rotated targets (App. B.3, eq:fdpsi). For isotropic inputs and a teacher y(t) = c_{t-1} u . ξ(1) with |u|^2 = N0, Ψ/N has a
+deterministic large-N limit, the Marchenko-Pastur average (App. B.1, the large-N curves of Fig. 5a,c):
 
     Ψ/N -> α ∫ dρ_MP(d) [ d c^T (d Q + I/β)^{-1} c + log det(d Q + I/β) ],
 
 ρ_MP the law of the nonzero eigenvalues of the P x P Gram matrix (ratio α = P/N0, support (1 ± sqrt(α))^2, weight
 min(1, 1/α); the atom at d = 0 adds a constant). Two limits of it fix the ends of the threshold curve α_c(β):
 
-    high temperature, β -> 0 at κ = α β fixed (here κ is the product α β, not the activity cost of Config):   Ψ/N -> κ c^T (I + κ Q)^{-1} c + log det(I + κ Q)   (PRX App. B.1)
+    high temperature, β -> 0 at κ = α β fixed (here κ is the product α β, not the activity cost of Config):   Ψ/N -> κ c^T (I + κ Q)^{-1} c + log det(I + κ Q)   (App. B.1)
     zero temperature, β -> ∞ at α < 1:          Ψ/N -> α [ c^T Q^{-1} c + log det Q ] + const
 
-In each case the saddle point minimizes R(θ) + (Ψ/N)/2 (minus PRX Sec. III B, eq:summary), and λ_c is the learned eigenvalue of
-largest modulus, an eigenvalue of the (T-1) x (T-1) matrix C of J^T / sqrt(N) on span(w_0..w_{T-2}) (PRX Sec. IV A;
+In each case the saddle point minimizes R(θ) + (Ψ/N)/2 (minus Sec. III B, eq:summary), and λ_c is the learned eigenvalue of
+largest modulus, an eigenvalue of the (T-1) x (T-1) matrix C of J^T / sqrt(N) on span(w_0..w_{T-2}) (Sec. IV A;
 App. B.1, eq:lin-restr).
 
 Deliberately not here: data sets (`tasks`), the finite-data saddle point (`theory`), files.
@@ -44,7 +44,7 @@ Array = jax.Array
 
 
 def leading_eigenvalue(θ: Array, T: int) -> complex:
-    """λ_c: the learned eigenvalue of largest modulus, of the matrix C of PRX App. B.1, eq:lin-restr.
+    """λ_c: the learned eigenvalue of largest modulus, of the matrix C of App. B.1, eq:lin-restr.
 
     Args:
         θ: (T(T+1)/2,) Arnoldi coordinates at the saddle point.
@@ -79,7 +79,7 @@ def marchenko_pastur_quadrature(α: float, n_nodes: int = 600) -> tuple[np.ndarr
 
 
 def large_N_energy(Q: Array, α: float, β: float, c: Array, n_nodes: int = 600) -> Array:
-    """Ψ/N = α ∫ dρ_MP(d) [d c^T (d Q + I/β)^{-1} c + log det(d Q + I/β)] (PRX App. B.3, eq:fdpsi with the
+    """Ψ/N = α ∫ dρ_MP(d) [d c^T (d Q + I/β)^{-1} c + log det(d Q + I/β)] (App. B.3, eq:fdpsi with the
     Marchenko-Pastur law of d_i and κ_i^2 = 1, App. B.1).
 
     Args:
@@ -100,7 +100,7 @@ def large_N_energy(Q: Array, α: float, β: float, c: Array, n_nodes: int = 600)
 
 
 def high_temperature_energy(Q: Array, κ: float, c: Array) -> Array:
-    """Ψ/N at β -> 0 with κ = α β fixed: κ c^T (I + κ Q)^{-1} c + log det(I + κ Q) (PRX App. B.1), up to a constant.
+    """Ψ/N at β -> 0 with κ = α β fixed: κ c^T (I + κ Q)^{-1} c + log det(I + κ Q) (App. B.1), up to a constant.
 
     Args:
         Q: (T, T) kernel.
@@ -131,7 +131,7 @@ def zero_temperature_energy(Q: Array, α: float, c: Array) -> Array:
 
 
 def large_N_saddle_point(energy: Callable[[Array], Array], config: Config, n_starts: int = 3) -> theory.SaddlePoint:
-    """The minimum over θ of R(θ) + energy(Q(θ))/2, the large-N free energy per neuron (minus PRX Sec. III B, eq:summary).
+    """The minimum over θ of R(θ) + energy(Q(θ))/2, the large-N free energy per neuron (minus Sec. III B, eq:summary).
 
     Args:
         energy: Q -> Ψ/N, e.g. lambda Q: large_N_energy(Q, α, β, c).

@@ -1,4 +1,4 @@
-"""PRX Fig. 2 (fig:taskschem, task_schematic.pdf): tasks and example predictions, one row of four tasks.
+"""Fig. 2 (fig:taskschem, task_schematic.pdf): tasks and example predictions, one row of four tasks.
 
 One column per task. Top: the network, its input sequence (single pulse: only the first step carries an input) and the
 teacher's impulse response c_k (stems; sequential MNIST: the target in words); only erf units would be tagged after the
@@ -6,10 +6,10 @@ title, and all four panels are linear. Bottom: the first training sequence, with
 direction (grey bars above the panel, on their own scale: u⋆ . ξ(t); none for MNIST), the target (line; MNIST: a bar
 at the last step, the only observed step) and the outputs of trained networks sampled at β = 500 (mean ± s.d. over
 the records of one chain, as the caption says).
-    (a) damped oscillation applied to a single pulse, c_k = 0.85^k cos(πk/2) (PRX Table I), N = 100, T = 4, α = 1,
+    (a) damped oscillation applied to a single pulse, c_k = 0.85^k cos(πk/2) (Table I), N = 100, T = 4, α = 1,
         g = 0.9, teacher as drawn
     (b) sequential MNIST, N = 100, N0 = 98, T = 4, α = 0.5, g = 0.9 (images of 0 and 1 pooled to 28 x 14 pixels,
-        shown in four blocks of seven rows, label ±1 as target at the last step only, PRX App. D.1)
+        shown in four blocks of seven rows, label ±1 as target at the last step only, App. D.1)
     (c) delayed recall, (d) leaky integration: N = 200, T = 8, α = 4, g = 0.5 and 0.4 (Fig. 4's training sets,
         teacher |u|^2 = N0)
 
@@ -21,7 +21,7 @@ Runs: sampling only with --sample: (a), (b) ~0.03 s per iteration, ~6 min each; 
 Panel (b) needs data/mnist.pkl.gz.
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig02_task_examples [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig02_task_examples [--sample] [--workers 1]
 Output: output/task_schematic.pdf.
 """
 import argparse
@@ -37,7 +37,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Patch, Rectangle
 
 from rnnbayes import tasks  # noqa: E402
 from rnnbayes.config import Config  # noqa: E402
-from figures import prx_fig04_what_networks_learn as fig4  # noqa: E402  (the chains of the T = 8 tasks)
+from figures import fig04_what_networks_learn as fig4  # noqa: E402  (the chains of the T = 8 tasks)
 from figures import runs  # noqa: E402
 from figures import style  # noqa: E402
 
@@ -60,7 +60,7 @@ CHAIN = 0                  # the one chain shown in each panel: chain 0 of runs.
 
 
 def structured(units: str, task: str, α: float = 1.0) -> Config:
-    """The runs at T = 4: N = 100, g = 0.9, teacher as drawn; the cosine filter damped by 0.85 per step (PRX Table I);
+    """The runs at T = 4: N = 100, g = 0.9, teacher as drawn; the cosine filter damped by 0.85 per step (Table I);
     sequential MNIST: N0 = 98, labels, observed at the last step only (App. D.1)."""
     mnist = task == "mnist"
     return Config(N=100, N0=98 if mnist else None, P=int(round(α * 100)), T=4, g=0.9, β=β, units=units, task=task,

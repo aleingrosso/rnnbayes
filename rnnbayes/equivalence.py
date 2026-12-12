@@ -1,4 +1,4 @@
-"""Nonlinear units: the fixed-data Gaussian equivalence and the output covariance Σ^φ(Q) it gives (PRX Sec. V, App. A.6-A.7).
+"""Nonlinear units: the fixed-data Gaussian equivalence and the output covariance Σ^φ(Q) it gives (Sec. V, App. A.6-A.7).
 
 1. Prior statistics on the given inputs (all samples, training then test). Under the prior the fields of one neuron are
    jointly Gaussian at large N with the covariance of the DMFT recursion on the actual inputs,
@@ -6,23 +6,23 @@
        C_h(t, t') = sum_{s<=t, s'<=t'} a^(t-s) a^(t'-s') [G(s, s') + g_tilde^2 C_φ(s-1, s'-1)],    C_φ(0, .) = 0,
 
    with G^{μν}(s, s') = ξ^μ(s) . ξ^ν(s') and the uncentred second moment C_φ = E[φ(h) φ(h')] in closed form
-   (PRX Sec. V A, eq:Chmain; App. A.6, eq:app-Ch; the erf and relu forms after App. A.6, eq:app-Kres).
+   (Sec. V A, eq:Chmain; App. A.6, eq:app-Ch; the erf and relu forms after App. A.6, eq:app-Kres).
 2. Decomposition φ(h^μ(t)) = φ0^μ(t) + φ1^μ(t) h^μ(t) + ρ^μ(t), with φ0 = E φ(h), φ1 = E φ'(h) and residual covariance
-   K_res = C_φ - φ0 φ0^T - φ1 φ1^T C_h  (PRX App. A.6, eq:app-stein, eq:app-Kres).
+   K_res = C_φ - φ0 φ0^T - φ1 φ1^T C_h  (App. A.6, eq:app-stein, eq:app-Kres).
 3. The Gaussian-equivalent network is linear, with per-sample gains in the propagator. Its output covariance is linear
-   in the kernel, a sum over channels (PRX App. A.7, eq:app-sigphi). The PRX writes it in the basis of the readouts w_k with path
+   in the kernel, a sum over channels (App. A.7, eq:app-sigphi). The paper writes it in the basis of the readouts w_k with path
    weights b^μ_{ts} (App. A.7, eq:app-bts) and d^μ_{ts} (App. A.7, eq:app-rhohat); the code writes it in the gain-free basis
    v_k = (J^T / sqrt(N))^k V, with kernel Q_v (kernel.gain_free_kernel). Since w_k = sum_j B_kj v_j,
    Q = B Q_v B^T, and the path weights in the v basis are B^T b and B^T d:
 
        Σ^φ[(μ t), (ν t')] = sum_channels sum_{s, s'} source^{μν}(s, s') d_{μ t s}^T Q_v d_{ν t' s'}
 
-   "sur" (the approximation of the PRX, default):  inputs G with design φ1^μ(t) b^μ_{ts}, where b^μ_{ts} (code:
+   "sur" (the approximation of the paper, default):  inputs G with design φ1^μ(t) b^μ_{ts}, where b^μ_{ts} (code:
        `propagator_coefficients`) are the coefficients of prod_{r=s}^{t-1} (a + g_tilde φ1^μ(r) z) in powers of z,
-       i.e. w̃^μ_{ts} = sum_k b^μ_{ts,k} v_k (PRX App. A.7, eq:app-bts); residuals and mean, source K_res + φ0 φ0^T, with
+       i.e. w̃^μ_{ts} = sum_k b^μ_{ts,k} v_k (App. A.7, eq:app-bts); residuals and mean, source K_res + φ0 φ0^T, with
        d^μ_{tt} = e_0 and d^μ_{ts} = g_tilde φ1^μ(t) S b^μ_{t,s+1} (s < t), S the shift e_k -> e_{k+1}.
    "old" (an earlier variant, kept for comparison, residuals entering the next step as additional
-       inputs; not the theory of the PRX): the propagated residual is an extra input of covariance
+       inputs; not the theory of the paper): the propagated residual is an extra input of covariance
        g_tilde^2 K_res at the same overlaps (no shift, no cross terms), the residual is read out directly, the gains in
        the propagator are the population mean of φ1 (over training and test samples), and the mean
        is propagated like a residual.
@@ -64,11 +64,11 @@ class PriorStatistics(NamedTuple):
     Attributes:
         G: (Pa, T, Pa, T) input Gram, G[μ, s, ν, s'] = ξ^μ(s) . ξ^ν(s').
         C_h: (Pa, T, Pa, T) field covariance.
-        C_φ: (Pa, T, Pa, T) uncentred second moment of the activities (PRX App. A.6, eq:app-ChCphi); the output covariance of the
+        C_φ: (Pa, T, Pa, T) uncentred second moment of the activities (App. A.6, eq:app-ChCphi); the output covariance of the
             untrained network.
         φ0: (Pa, T) mean activity E φ(h).
         φ1: (Pa, T) gain E φ'(h).
-        K_res: (Pa, T, Pa, T) residual covariance C_φ - φ0 φ0^T - φ1 φ1^T C_h (PRX App. A.6, eq:app-Kres).
+        K_res: (Pa, T, Pa, T) residual covariance C_φ - φ0 φ0^T - φ1 φ1^T C_h (App. A.6, eq:app-Kres).
     """
 
     G: Array
@@ -92,7 +92,7 @@ class Channel(NamedTuple):
 
 
 def prior_statistics(ξ: Array, config: Config) -> PriorStatistics:
-    """The prior statistics of the fields on the given inputs, by the DMFT recursion (PRX Sec. V A, eq:Chmain; App. A.6, eq:app-Ch).
+    """The prior statistics of the fields on the given inputs, by the DMFT recursion (Sec. V A, eq:Chmain; App. A.6, eq:app-Ch).
 
     C_h = Λ [G + g_tilde^2 shift(C_φ)] Λ^T in time, Λ_{tj} = a^(t-j) (j <= t);  C_φ = E[φ(h) φ(h')] from C_h.
 
@@ -124,10 +124,10 @@ def prior_statistics(ξ: Array, config: Config) -> PriorStatistics:
 
 
 def propagator_coefficients(φ1: Array, config: Config) -> Array:
-    """Path weights b^μ_{ts} in the v basis: coefficients of prod_{r=s}^{t-1} (a + g_tilde φ1^μ(r) z) (PRX App. A.7, eq:app-hsol to eq:app-bts).
+    """Path weights b^μ_{ts} in the v basis: coefficients of prod_{r=s}^{t-1} (a + g_tilde φ1^μ(r) z) (App. A.7, eq:app-hsol to eq:app-bts).
 
     w̃^μ_{ts} = A_s^{μT} ... A_{t-1}^{μT} V = sum_k b^μ_{ts,k} v_k with v_k = (J^T / sqrt(N))^k V; b^μ_{tt} = e_0, and
-    b^μ_{ts} = 0 for s > t. (The PRX's b^μ_{ts} are the same weights in the w_k basis.)
+    b^μ_{ts} = 0 for s > t. (The paper's b^μ_{ts} are the same weights in the w_k basis.)
 
     Args:
         φ1: (Pa, T) gains of each sample and time.
@@ -152,7 +152,7 @@ def propagator_coefficients(φ1: Array, config: Config) -> Array:
 
 
 def equivalence_channels(statistics: PriorStatistics, config: Config) -> tuple[Channel, ...]:
-    """The channels of the Gaussian equivalence named by config.equivalence (PRX App. A.7, eq:app-sigphi; "old": see the module docstring).
+    """The channels of the Gaussian equivalence named by config.equivalence (App. A.7, eq:app-sigphi; "old": see the module docstring).
 
     Args:
         statistics: from `prior_statistics`.
@@ -178,7 +178,7 @@ def equivalence_channels(statistics: PriorStatistics, config: Config) -> tuple[C
 
 
 def equivalence_kernel(Q_v: Array, channels: tuple[Channel, ...], rows: np.ndarray, columns: np.ndarray) -> Array:
-    """The output covariance Σ^φ(Q_v) between the samples `rows` and `columns` (PRX App. A.7, eq:app-sigphi).
+    """The output covariance Σ^φ(Q_v) between the samples `rows` and `columns` (App. A.7, eq:app-sigphi).
 
     Σ^φ[(μ t), (ν t')] = sum_channels sum_{s, s'} source^{μν}(s, s') design_{μ t s}^T Q_v design_{ν t' s'}
 
@@ -202,7 +202,7 @@ def equivalence_kernel(Q_v: Array, channels: tuple[Channel, ...], rows: np.ndarr
 
 
 def residual_draws(key: Array, K_res: Array, N: int) -> Array:
-    """Residuals ρ_i for N neurons, independent across neurons, each Gaussian with covariance K_res (PRX App. A.6).
+    """Residuals ρ_i for N neurons, independent across neurons, each Gaussian with covariance K_res (App. A.6).
 
     ρ = L z, L L^T = K_res (from its eigendecomposition, negative rounding eigenvalues set to 0), z ~ N(0, I).
 
@@ -221,7 +221,7 @@ def residual_draws(key: Array, K_res: Array, N: int) -> Array:
 
 def equivalent_activities(weights: network.Weights, ξ: Array, φ0: Array, φ1: Array, ρ: Array,
                           config: Config) -> Array:
-    """Activities of the Gaussian-equivalent network with the same weights (PRX Sec. V A, eq:gen-net):
+    """Activities of the Gaussian-equivalent network with the same weights (Sec. V A, eq:gen-net):
 
     φ~(t) = φ0(t) + φ1(t) h~(t) + ρ(t),   h~(t) = a h~(t-1) + g_tilde J φ~(t-1) / sqrt(N) + U ξ(t),   h~(0) = 0.
 
@@ -292,7 +292,7 @@ def _input_design(φ1: Array, b: Array) -> Array:
 
 
 def _residual_design(φ1: Array, b: Array, config: Config) -> Array:
-    """d^μ_{tt} = e_0 (read out directly); d^μ_{ts} = g_tilde φ1^μ(t) S b^μ_{t,s+1} for s < t (propagated by J), PRX App. A.7, eq:app-rhohat
+    """d^μ_{tt} = e_0 (read out directly); d^μ_{ts} = g_tilde φ1^μ(t) S b^μ_{t,s+1} for s < t (propagated by J), App. A.7, eq:app-rhohat
     in the v basis; (Pa, T, T, T)."""
     b_next = jnp.concatenate([b[:, :, 1:], jnp.zeros_like(b[:, :, :1])], axis=2)   # b^μ_{t,s+1}, zero for s = T-1
     propagated = config.g_tilde * φ1[:, :, None, None] * _shift_lag(b_next)         # zero for s >= t, as b^μ_{t,s+1} is

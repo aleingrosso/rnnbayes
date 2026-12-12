@@ -2,7 +2,7 @@
 
 Bayesian (Gibbs) learning in recurrent networks with P ∝ N training sequences: simulation of the full network (HMC,
 MALA) and the forward–backward mean-field theory (saddle point on the T×T kernel Q). The figure scripts regenerate
-every result figure of the PRX "How recurrent networks learn from many patterns: a forward–backward dynamical
+every result figure of the paper "How recurrent networks learn from many patterns: a forward–backward dynamical
 mean-field theory", with the symbols and parameters of the paper.
 
 ## Layout
@@ -20,26 +20,26 @@ rnnbayes/          the package
   observables.py     errors, spectra, outliers, finite-width theory spectra (rings and contours)
   threshold.py       large-N limits of the learning threshold (Fig. 5)
   store.py           results on disk, keyed by Config
-figures/           one script per result figure of the PRX, runs.py (shared runs and HMC chains), style.py,
+figures/           one script per result figure of the paper, runs.py (shared runs and HMC chains), style.py,
                    merge_jobs.py (cluster jobs)
 tests/             pytest suite (tolerances in each test)
-data/              get_mnist.sh: MNIST, needed only for the sequential-MNIST panels
+data/              get_mnist.py: downloads MNIST (SHA-256 checked), needed only for the sequential-MNIST panels
 results/           cache of theory points and HMC chains (folder results/, or $RNNBAYES_RESULTS)
 output/            the figure PDFs (created by the scripts)
 ```
 
 ## Figures
 
-| PRX figure | script | PDF |
+| Figure | script | PDF |
 |---|---|---|
-| 2 task examples | `figures/prx_fig02_task_examples.py` | `task_schematic.pdf` |
-| 3 self-consistency of the kernel | `figures/prx_fig03_self_consistency.py` | `selfcons.pdf` |
-| 4 what the networks learn | `figures/prx_fig04_what_networks_learn.py` | `tasks_b500.pdf` |
-| 5 learning threshold | `figures/prx_fig05_threshold.py` | `threshold_main_b500.pdf` |
-| 7 equivalent networks | `figures/prx_fig07_equivalent_networks.py` | `secV_equiv_smooth_dt0.5_in0.575.pdf` |
-| 8 nonlinear networks | `figures/prx_fig08_nonlinear_networks.py` | `gep_dense_b100.pdf` |
-| 11 posterior mean | `figures/prx_fig11_posterior_mean.py` (uses the chains of Fig. 8) | `gep_dense_b100_postmean.pdf` |
-| 12 continuum limit | `figures/prx_fig12_continuum_limit.py` | `ct_pulse.pdf` |
+| 2 task examples | `figures/fig02_task_examples.py` | `task_schematic.pdf` |
+| 3 self-consistency of the kernel | `figures/fig03_self_consistency.py` | `selfcons.pdf` |
+| 4 what the networks learn | `figures/fig04_what_networks_learn.py` | `tasks_b500.pdf` |
+| 5 learning threshold | `figures/fig05_threshold.py` | `threshold_main_b500.pdf` |
+| 7 equivalent networks | `figures/fig07_equivalent_networks.py` | `secV_equiv_smooth_dt0.5_in0.575.pdf` |
+| 8 nonlinear networks | `figures/fig08_nonlinear_networks.py` | `gep_dense_b100.pdf` |
+| 11 posterior mean | `figures/fig11_posterior_mean.py` (uses the chains of Fig. 8) | `gep_dense_b100_postmean.pdf` |
+| 12 continuum limit | `figures/fig12_continuum_limit.py` | `ct_pulse.pdf` |
 
 Figures 1, 6, 9 and 10 are drawings and are not part of this code. Each script's docstring states the panels, the
 settings, the runs it needs and their cost.
@@ -51,9 +51,9 @@ From this folder (the repository root):
 ```bash
 pip install -r requirements.txt
 python -m pytest -q                                               # tests
-bash data/get_mnist.sh                                            # only for the MNIST panels (Figs. 2, 4, 8, 11)
-JAX_PLATFORMS=cpu python -m figures.prx_fig04_what_networks_learn # theory, then the figure from what is stored
-JAX_PLATFORMS=cpu python -m figures.prx_fig04_what_networks_learn --sample   # also run the missing HMC chains
+python data/get_mnist.py                                          # only for the MNIST panels (Figs. 2, 4, 8, 11)
+JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn # theory, then the figure from what is stored
+JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn --sample   # also run the missing HMC chains
 ```
 
 Every script computes what is missing, stores it in `results/` and draws the figure in `output/`; a second run only
@@ -69,11 +69,11 @@ The sampling campaigns are long (hours per chain, costs in each docstring). Figu
 independent chains:
 
 ```bash
-python -m figures.prx_fig08_nonlinear_networks --list-jobs       # the numbered chains
-python -m figures.prx_fig08_nonlinear_networks --job 17          # one chain, e.g. one task of a job array,
+python -m figures.fig08_nonlinear_networks --list-jobs       # the numbered chains
+python -m figures.fig08_nonlinear_networks --job 17          # one chain, e.g. one task of a job array,
                                                                   # written to results/jobs/<figure>_17/
 python -m figures.merge_jobs                                      # merge the finished jobs into results/
-python -m figures.prx_fig08_nonlinear_networks                    # draw
+python -m figures.fig08_nonlinear_networks                    # draw
 ```
 
 Two options change how the chains run, not what they sample (give the same options to `--list-jobs` and `--job`):

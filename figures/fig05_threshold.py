@@ -1,12 +1,12 @@
-"""PRX Fig. 5 (fig:threshold, threshold_main_b500.pdf): the spectral threshold of the single pulse.
+"""Fig. 5 (fig:threshold, threshold_main_b500.pdf): the spectral threshold of the single pulse.
 
-Single pulse with the damped cosine teacher c_k = 0.85^k cos(πk/2) (PRX Table I),
-T = 4, g = 0.9, a = 0.5, N0 = N; λ_c is the leading learned eigenvalue (PRX App. B.1, eq:lin-restr).
+Single pulse with the damped cosine teacher c_k = 0.85^k cos(πk/2) (Table I),
+T = 4, g = 0.9, a = 0.5, N0 = N; λ_c is the leading learned eigenvalue (App. B.1, eq:lin-restr).
     (a) |λ_c| against α at β = 500, one line per training set (10 sets at each of N = 200, 400, 800, independent
         across widths: data seed s + 1000 N; nested sets: the
         first P sequences of one draw, P from 0.03 N to 0.9 N in steps of N/200), and the large-N limit (dashed)
     (b) path of the learned outlier in the upper half plane as α grows (color), for one teacher as drawn
-        (|u⋆|^2/N0 = 1.17, PRX App. F) at N = 200, with a training set drawn from seed 0 at each α (the pulse spectrum
+        (|u⋆|^2/N0 = 1.17, App. F) at N = 200, with a training set drawn from seed 0 at each α (the pulse spectrum
         set of Fig. 4(a) at α = 2): at each α, the mean ± s.d. of the outliers (beyond 1 + 2.1/sqrt(N), upper half
         plane) of the 80 networks drawn from the finite-width law of the kernel (runs.finite_width_spectrum, sampler
         seed i + 1 at the i-th α), shown where at least half of the
@@ -17,18 +17,18 @@ T = 4, g = 0.9, a = 0.5, N0 = N; λ_c is the leading learned eigenvalue (PRX App
         limit (dashed), and the first crossing on 6 nested training sets at N = 400 (mean ± s.d.)
 
 The large-N energies are in rnnbayes.threshold. Every large-N maximization (the curve of (a), α_c(β) in (c) and the
-high-temperature limit) starts from the prior kernel θ = 0 and three random kernels (N_STARTS = 4, PRX App. B.1), and
+high-temperature limit) starts from the prior kernel θ = 0 and three random kernels (N_STARTS = 4, App. B.1), and
 the script warns when the starts do not reach the same free energy (relative tolerance START_AGREEMENT); the rows
 record how many maximizations disagreed ("starts_disagree").
 
 Runs (M3 Ultra, CPU, 14 workers on an idle machine): ~15 min in all, plus the 15 finite-width spectra of the path
 (~1-5 min each, one at a time), cached in results/ (tables "threshold_scan", "threshold_large_N",
 "threshold_limits", "threshold_crossing", "theory" and "finite_width"). No HMC here: panel (b) uses the chains of
-Fig. 4, which must be sampled first (prx_fig04_what_networks_learn.py --sample); until then (b) has no sampled
+Fig. 4, which must be sampled first (fig04_what_networks_learn.py --sample); until then (b) has no sampled
 bulk and no diamond, and the script says so.
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig05_threshold [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig05_threshold [--workers 1]
 Output: output/threshold_main_b500.pdf.
 """
 import argparse
@@ -42,14 +42,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  (after the backend is chosen)
 from matplotlib.lines import Line2D  # noqa: E402
 
-from figures import prx_fig04_what_networks_learn as fig4  # noqa: E402  (the α = 2 pulse spectrum set)
+from figures import fig04_what_networks_learn as fig4  # noqa: E402  (the α = 2 pulse spectrum set)
 from figures import runs  # noqa: E402
 from figures import style  # noqa: E402
 from rnnbayes import kernel, observables, store, tasks, theory, threshold  # noqa: E402
-from rnnbayes.config import PRX_DAMPING, Config  # noqa: E402
+from rnnbayes.config import TEACHER_DAMPING, Config  # noqa: E402
 
 PULSE = Config(T=4, g=0.9, dt=0.5, task="pulse", P_test=1,      # N, P, β, seed set per run; one test sequence (unused)
-               teacher_damping=PRX_DAMPING)
+               teacher_damping=TEACHER_DAMPING)
 c = jnp.array(tasks.teacher_filter("pulse", PULSE.T, PULSE.dt, PULSE.teacher_damping))
 β_SCAN = 500.0
 
@@ -65,7 +65,7 @@ CROSSING_βS = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0]
 CROSSING_N, CROSSING_SETS = 400, range(6)
 LARGE_N_CURVE = np.geomspace(0.012, 0.96, 60)       # α of the dashed line in (a)
 
-N_STARTS = 4                 # large-N maximizations: the prior kernel and three random kernels (PRX App. B.1)
+N_STARTS = 4                 # large-N maximizations: the prior kernel and three random kernels (App. B.1)
 ZERO_TEMPERATURE_STARTS = 5
 START_AGREEMENT = 1e-6       # starts agree when their free energies differ by less than this, relative to the best
 
@@ -250,7 +250,7 @@ def plot_path(figure, axis) -> None:
     axis.fill_between(np.cos(angle), 0, np.sin(angle), color="0.95", lw=0)
     λ_J = fig4.sampled_spectrum(fig4.PULSE)
     if len(λ_J) == 0:
-        print("  missing: sampled spectrum of Fig. 4(a) at α = 2 (prx_fig04_what_networks_learn.py --sample)")
+        print("  missing: sampled spectrum of Fig. 4(a) at α = 2 (fig04_what_networks_learn.py --sample)")
 
     λ_J = λ_J[λ_J.imag > 0]
     outside = np.abs(λ_J) > observables.outlier_edge(fig4.PULSE_SPECTRUM.N)

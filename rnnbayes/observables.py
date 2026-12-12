@@ -3,34 +3,34 @@
 On a sampled network (the `record` functions given to `samplers`):
 
     error     mean over sequences and observed steps of (y(t) - y*(t))^2: test error on test data, training error on
-              training data (PRX App. B.3; the test error ε_test, PRX Sec. II, eq:eps, is its average over posterior samples)
-    spectrum  eigenvalues λ_J of J / sqrt(N); the bulk fills the unit disc, outliers lie beyond it (PRX Sec. IV.A, App. B.1).
-              Eigenvalues of A follow as λ_A = a + g_tilde λ_J; only λ_J is reported (as in the PRX)
-    kernel    Q = w w^T / N of the back-propagated readouts, to compare with Q(θ*) of the theory (PRX Sec. III A, eq:Qdef)
+              training data (App. B.3; the test error ε_test, Sec. II, eq:eps, is its average over posterior samples)
+    spectrum  eigenvalues λ_J of J / sqrt(N); the bulk fills the unit disc, outliers lie beyond it (Sec. IV.A, App. B.1).
+              Eigenvalues of A follow as λ_A = a + g_tilde λ_J; only λ_J is reported (as in the paper)
+    kernel    Q = w w^T / N of the back-propagated readouts, to compare with Q(θ*) of the theory (Sec. III A, eq:Qdef)
     gains     slope through the origin of φ(h_i) against h_i across neurons, per sequence and time, to compare with
-              the prior gains φ1 of the Gaussian equivalence (PRX Sec. V.B, Fig. 7a; not the mean derivative ⟨φ'(h)⟩)
+              the prior gains φ1 of the Gaussian equivalence (Sec. V.B, Fig. 7a; not the mean derivative ⟨φ'(h)⟩)
 
 On the theory side:
 
     learned eigenvalues  λ_c, eigenvalues of the (T-1) x (T-1) matrix C of J^T / sqrt(N) on span(w_0..w_{T-2})
-                         (PRX Sec. IV A; App. B.1, eq:lin-restr): the leading (T-1) x (T-1) block of H(θ), equal to
+                         (Sec. IV A; App. B.1, eq:lin-restr): the leading (T-1) x (T-1) block of H(θ), equal to
                          (Q_{0:T-2}^{-1} Q^{(1)} - a I) / g_tilde in Q and to eig(Q_v[:T-1, :T-1]^{-1} Q_v[:T-1, 1:]) in Q_v.
-                         The threshold of PRX Fig. 5 is defined on them; they are never drawn as the theory's
+                         The threshold of Fig. 5 is defined on them; they are never drawn as the theory's
                          prediction of the outliers of a spectrum (that is the finite-width spectrum)
     finite-width spectrum  eigenvalues of J / sqrt(N) of linear networks drawn from the exact finite-N posterior of the
                          kernel: θ sampled from E(θ) = -log p_N(θ) + Ψ(θ)/2 (`theory.finite_width_energy`) by MALA,
                          then one network per kept θ from the conditional law given θ (`kernel.network_given_θ`); the
-                         theory markers of PRX Figs. 4, 7b and 12c (PRX App. B.2; sampler App. F). For the erf networks
+                         theory markers of Figs. 4, 7b and 12c (App. B.2; sampler App. F). For the erf networks
                          of Fig. 7 Ψ is that of the Gaussian equivalence (an approximation, see `finite_width_θ`)
-    outlier groups       the outliers of those networks grouped as in PRX App. B.2: an isolated outlier (a ring at its
+    outlier groups       the outliers of those networks grouped as in App. B.2: an isolated outlier (a ring at its
                          mean) or a spread group (drawn as a contour by the figure)
-    teacher eigenvalues  poles z of the teacher filter mapped to J units, (z - a) / g_tilde (PRX App. B.4, Table I), divided by
+    teacher eigenvalues  poles z of the teacher filter mapped to J units, (z - a) / g_tilde (App. B.4, Table I), divided by
                          φ̄_1 if given (Fig. 7b passes φ̄_1 = 1: its axis is already φ̄_1 λ_J)
 
 And the statistic every sampled number is reported with: the mean over records with its batch-means standard error.
 
 Deliberately not here: the posterior-mean training residual and the singular values of the learned couplings (not in
-the current PRX); spectra of A (the convention is J).
+the current paper); spectra of A (the convention is J).
 
 Public, in reading order:
     error                mean squared error of the outputs on a data set
@@ -40,7 +40,7 @@ Public, in reading order:
     outliers             the eigenvalues beyond a radius, largest first
     outlier_edge         the display threshold for outliers at width N, 1 + 2.1/sqrt(N)
     OutlierGroup         one group of outliers of many networks: a ring or a spread group
-    outlier_groups       the outliers of many networks grouped into rings and spread groups (PRX App. B.2)
+    outlier_groups       the outliers of many networks grouped into rings and spread groups (App. B.2)
     half_plane_means     the mean outlier in the upper and lower half planes (one isolated complex pair)
     learned_eigenvalues  eigenvalues of the learned block H(θ)[:T-1, :T-1], (T-1,)
     FiniteWidthSample    θ drawn from the finite-N posterior, its mode, the sampler's acceptance
@@ -66,7 +66,7 @@ from rnnbayes.network import Weights
 Array = jax.Array
 
 OUTLIER_RADIUS = 1.15                   # |λ_J| beyond the unit bulk edge by more than its finite-N spread (N = 200; Fig. 4 uses outlier_edge(N))
-GROUP_LINK = 0.3                        # outliers closer than this (single linkage) belong to one group (PRX Fig. 4)
+GROUP_LINK = 0.3                        # outliers closer than this (single linkage) belong to one group (Fig. 4)
 RING_SPREAD = 0.1                       # a group whose points all lie within this of its mean is one isolated outlier
 RING_FRACTION = 0.2                     # a ring is drawn if its group contains outliers of at least this fraction of the networks
 SMALL_GROUP = 8                         # groups with fewer points are never spread groups
@@ -76,8 +76,8 @@ def error(weights: Weights, ξ: Array, y: Array, config: Config) -> Array:
     """Mean squared error of the network's outputs, (1/(P n_obs)) sum_{μ, t observed} (y^μ(t) - y*^μ(t))^2.
 
     The test error of one posterior sample on the test set, or its training error on the training set; the test
-    error ε_test of PRX Sec. II, eq:eps, App. B.3, is its average over posterior samples. The observed steps are all T, or the
-    last one for config.observed = "last" (sequential MNIST, PRX App. D.1).
+    error ε_test of Sec. II, eq:eps, App. B.3, is its average over posterior samples. The observed steps are all T, or the
+    last one for config.observed = "last" (sequential MNIST, App. D.1).
 
     Args:
         weights: the network.
@@ -92,7 +92,7 @@ def error(weights: Weights, ξ: Array, y: Array, config: Config) -> Array:
 
 
 def network_kernel(weights: Weights, config: Config) -> Array:
-    """The kernel of a network, Q_{kk'} = w_k . w_k' / N, w_k = (A^T)^k V (PRX Sec. III, eq:ydirect; Sec. III A, eq:Qdef).
+    """The kernel of a network, Q_{kk'} = w_k . w_k' / N, w_k = (A^T)^k V (Sec. III, eq:ydirect; Sec. III A, eq:Qdef).
 
     Equal to kernel.kernel(θ_from_network(weights), config); the sample-side counterpart of Q(θ*).
 
@@ -124,10 +124,10 @@ def spectrum(J: Array) -> Array:
 
 def measured_gains(weights: Weights, ξ: Array, config: Config) -> Array:
     """The gain of the units of a network, per sequence and time: the slope through the origin of φ(h_i) against h_i
-    across neurons,  sum_i φ(h_i) h_i / sum_i h_i^2  (PRX Fig. 7a: "the slope of φ(h_i) against h_i across neurons").
+    across neurons,  sum_i φ(h_i) h_i / sum_i h_i^2  (Fig. 7a: "the slope of φ(h_i) against h_i across neurons").
 
-    The sample version of φ1 = E[φ(h) h]/σ^2 (PRX App. A.6) with the mean over neurons in place of the Gaussian average.
-    Not the estimator of the old substitution test (an appendix of earlier PRX drafts), which substituted derivatives
+    The sample version of φ1 = E[φ(h) h]/σ^2 (App. A.6) with the mean over neurons in place of the Gaussian average.
+    Not the estimator of the old substitution test (an appendix of earlier drafts of the paper), which substituted derivatives
     ⟨φ'(h)⟩ averaged over neurons and sampled networks (the two agree for Gaussian h by integration by parts, not on a
     finite network).
 
@@ -163,8 +163,8 @@ def outliers(λ_J: Array, radius: float = OUTLIER_RADIUS) -> np.ndarray:
 def outlier_edge(N: int) -> float:
     """The display threshold for outliers of J / sqrt(N) at width N: 1 + 2.1/sqrt(N) (1.148 at N = 200, 1.21 at N = 100).
 
-    Beyond the finite-N spread of the bulk edge |λ_J| = 1 of the random network (PRX Fig. 4: "larger outside the bulk";
-    PRX App. B.2: "the eigenvalues beyond the display threshold").
+    Beyond the finite-N spread of the bulk edge |λ_J| = 1 of the random network (Fig. 4: "larger outside the bulk";
+    App. B.2: "the eigenvalues beyond the display threshold").
 
     Args:
         N: number of neurons.
@@ -191,9 +191,9 @@ class OutlierGroup(NamedTuple):
 
 
 def outlier_groups(λ_J: np.ndarray, edge: float) -> list[OutlierGroup]:
-    """The outliers (|λ_J| > edge) of many networks grouped by proximity, as the theory markers of PRX Fig. 4.
+    """The outliers (|λ_J| > edge) of many networks grouped by proximity, as the theory markers of Fig. 4.
 
-    Single-linkage groups at distance GROUP_LINK (PRX App. B.2: "grouped by proximity"). A group whose points all lie
+    Single-linkage groups at distance GROUP_LINK (App. B.2: "grouped by proximity"). A group whose points all lie
     within RING_SPREAD of its mean, or with fewer than SMALL_GROUP points, is an isolated outlier: a "ring" if it
     contains outliers of at least a fraction RING_FRACTION of the networks (each network counted once), else not drawn
     ("small scattered groups, present in few networks").
@@ -230,7 +230,7 @@ def outlier_groups(λ_J: np.ndarray, edge: float) -> list[OutlierGroup]:
 
 def half_plane_means(λ_J: np.ndarray, radius: float) -> tuple[complex, complex]:
     """The mean of the eigenvalues beyond `radius` in the upper and in the lower half plane: the position of one
-    isolated complex pair of outliers in many networks (PRX Figs. 7b, 12c).
+    isolated complex pair of outliers in many networks (Figs. 7b, 12c).
 
     Args:
         λ_J: (...) eigenvalues of J / sqrt(N), of any number of networks.
@@ -247,7 +247,7 @@ def half_plane_means(λ_J: np.ndarray, radius: float) -> tuple[complex, complex]
 
 
 def learned_eigenvalues(θ: Array, T: int) -> Array:
-    """λ_c: the learned eigenvalues, of the matrix C of J^T / sqrt(N) on span(w_0..w_{T-2}) (PRX App. B.1, eq:lin-restr).
+    """λ_c: the learned eigenvalues, of the matrix C of J^T / sqrt(N) on span(w_0..w_{T-2}) (App. B.1, eq:lin-restr).
 
     eig H(θ)[:T-1, :T-1]  =  eig(Q_v[:T-1, :T-1]^{-1} Q_v^{(1)}),  Q_v^{(1)}_{kk'} = Q_v(k, k'+1),
     with Q_v the gain-free kernel; already in J units, for every unit type.
@@ -260,7 +260,7 @@ def learned_eigenvalues(θ: Array, T: int) -> Array:
         (T-1,) complex eigenvalues; at θ = 0, all zero.
 
     Notes:
-        Not a prediction of the outliers of J / sqrt(N) at finite N (those come from the determinant criterion of PRX
+        Not a prediction of the outliers of J / sqrt(N) at finite N (those come from the determinant criterion of
         App. B.1, or from networks of the finite-width theory, `finite_width_spectra`).
     """
     return jnp.linalg.eigvals(kernel.hessenberg(θ, T)[:T - 1, :T - 1])
@@ -286,12 +286,12 @@ def finite_width_θ(config: Config, data: tasks.Data, key: Array, start: np.ndar
                    burn_in: int = 500, gaussian_equivalence: bool = False) -> FiniteWidthSample:
     """θ drawn from the exact finite-N posterior p(θ) ~ exp(-E(θ)), E = -log p_N(θ) + Ψ(θ)/2, of a linear network.
 
-    E is `theory.finite_width_energy` (PRX App. A.5, App. B.2, eq:app-Qpost). The chain is MALA in the coordinates u with
+    E is `theory.finite_width_energy` (App. A.5, App. B.2, eq:app-Qpost). The chain is MALA in the coordinates u with
     θ = L u, L L^T = H^{-1}, H the Hessian of E at its mode (`samplers.hessian_preconditioner`; `hessian`, in chunks);
     the mode is found by L-BFGS-B from `start`. The step size is adapted to acceptance 0.57 during burn-in, then frozen.
 
     Nonlinear units (gaussian_equivalence = True only): Ψ is the task energy of the Gaussian equivalence, so E is the law of θ of
-    the Gaussian-equivalent network at finite N, not an exact law of the nonlinear network; PRX Fig. 7b draws the
+    the Gaussian-equivalent network at finite N, not an exact law of the nonlinear network; Fig. 7b draws the
     networks built from these θ (eigenvalues of J / sqrt(N), times the mean prior gain).
 
     Args:
@@ -349,7 +349,7 @@ def finite_width_spectra(θ: np.ndarray, key: Array, N: int, T: int) -> np.ndarr
     """Eigenvalues of J / sqrt(N) of one network per θ, drawn from the conditional law given θ (`kernel.network_given_θ`).
 
     With θ from `finite_width_θ`, these are networks of the finite-width theory: their outliers beyond
-    `outlier_edge(N)` are the theory markers of PRX Figs. 4, 7b, 12c (App. B.2; never the learned eigenvalues λ_c).
+    `outlier_edge(N)` are the theory markers of Figs. 4, 7b, 12c (App. B.2; never the learned eigenvalues λ_c).
 
     Args:
         θ: (n, T(T+1)/2) Arnoldi coordinates.
@@ -365,10 +365,10 @@ def finite_width_spectra(θ: np.ndarray, key: Array, N: int, T: int) -> np.ndarr
 
 
 def teacher_eigenvalues(task: str, config: Config, φ̄_1: float = 1.0) -> np.ndarray:
-    """Poles z of the teacher filter, sum_k c_k z^{-k-1}, in J units: λ_J = (z - a) / (g_tilde φ̄_1) (PRX App. B.4, Table I
+    """Poles z of the teacher filter, sum_k c_k z^{-k-1}, in J units: λ_J = (z - a) / (g_tilde φ̄_1) (App. B.4, Table I
     for φ̄_1 = 1; Fig. 7b also uses φ̄_1 = 1, since its axis is φ̄_1 λ_J).
 
-    Poles: r^k cos(π k/2) (pulse, seq, hm; r = config.teacher_damping, 0.85 in the PRX) ±r i;  slowint 0.95;  delay 0 (fourfold);  osc 0.85 e^{±iπ/3};  leak exp(-0.4 dt);
+    Poles: r^k cos(π k/2) (pulse, seq, hm; r = config.teacher_damping, 0.85 in the paper) ±r i;  slowint 0.95;  delay 0 (fourfold);  osc 0.85 e^{±iπ/3};  leak exp(-0.4 dt);
     smooth, r^k cos(π k dt), r e^{±iπ dt};  damped, exp(-0.2 k dt) cos(1.5 k dt), e^{(-0.2 ± 1.5i) dt};
     sine, exp(-k dt/2) sin(2 k dt), e^{(-1/2 ± 2i) dt}.
 

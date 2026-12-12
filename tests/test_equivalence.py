@@ -26,7 +26,7 @@ def _statistics(units: str, equivalence_name: str = "sur", task: str = "seq", g:
     ("lin", "seq", "old"), ("relu", "seq", "old"),          # old: exact only with sample-independent gains
 ])
 def test_equivalence_reproduces_the_prior_output_covariance(units, task, equivalence_name):
-    """At Q_v = I (Q = K_0, the untrained network) Σ^φ equals the exact prior covariance C_φ (PRX App. A.7)."""
+    """At Q_v = I (Q = K_0, the untrained network) Σ^φ equals the exact prior covariance C_φ (App. A.7)."""
     config, ξ_all, statistics = _statistics(units, equivalence_name, task)
     channels = equivalence.equivalence_channels(statistics, config)
     samples = np.arange(len(ξ_all))
@@ -38,8 +38,8 @@ def test_equivalence_reproduces_the_prior_output_covariance(units, task, equival
 
 @pytest.mark.parametrize("equivalence_name", ["sur", "old"])
 def test_linear_units_give_the_linear_output_covariance(equivalence_name):
-    """lin: K_res = 0, and Σ^φ(Q_v) = Σ_Q(Q_w) of PRX Sec. III A, eq:SigmaQ with Q_w = B Q_v B^T, B_kj = binom(k,j) a^(k-j) g_tilde^j
-    (PRX App. A.7, linear limit)."""
+    """lin: K_res = 0, and Σ^φ(Q_v) = Σ_Q(Q_w) of Sec. III A, eq:SigmaQ with Q_w = B Q_v B^T, B_kj = binom(k,j) a^(k-j) g_tilde^j
+    (App. A.7, linear limit)."""
     config, ξ_all, statistics = _statistics("lin", equivalence_name)
     assert np.max(np.abs(statistics.K_res)) < 1e-13
     T = config.T
@@ -134,7 +134,7 @@ def test_equivalent_network_of_linear_units_is_the_network():
 
 
 def test_equivalent_network_against_an_explicit_loop():
-    """Gains, means and residuals entering as in PRX Sec. V A, eq:gen-net, against a plain numpy loop (to 1e-12)."""
+    """Gains, means and residuals entering as in Sec. V A, eq:gen-net, against a plain numpy loop (to 1e-12)."""
     config = Config(N=20, P=3, T=4, g=0.9)
     J, U, V = network.prior_weights(jax.random.PRNGKey(3), config.N, config.input_dimension)
     keys = jax.random.split(jax.random.PRNGKey(4), 4)

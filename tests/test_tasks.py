@@ -190,10 +190,10 @@ def test_targets_are_the_filtered_drive(task):
 # ---------------------------------------------------------------- damped teacher (the only cosine teacher)
 
 def test_damped_teacher_filter():
-    """c_k = r^k cos(π k/2) for pulse, seq, hm and r^k cos(π k dt) for smooth, r = 0.85 by default (PRX Table I);
+    """c_k = r^k cos(π k/2) for pulse, seq, hm and r^k cos(π k dt) for smooth, r = 0.85 by default (Table I);
     r = 1 (poles on the unit circle) is refused."""
     k = np.arange(6)
-    assert tasks.PRX_DAMPING == 0.85
+    assert tasks.TEACHER_DAMPING == 0.85
     for task in ("pulse", "seq", "hm"):
         np.testing.assert_allclose(tasks.teacher_filter(task, 6, 0.5), 0.85 ** k * np.cos(np.pi * k / 2),
                                    rtol=0, atol=1e-15)
@@ -225,7 +225,7 @@ def test_damped_targets_are_the_damped_filter_of_the_same_inputs():
 
 
 def test_mnist_training_images_are_the_inputs_before_centring_and_scaling():
-    """tasks.mnist_training_images (drawn in PRX Fig. 2b) are the same images as make_data's, before centring and
+    """tasks.mnist_training_images (drawn in Fig. 2b) are the same images as make_data's, before centring and
     scaling: centring and scaling them gives make_data's ξ exactly (synthetic images, no file needed)."""
     rng = np.random.default_rng(3)
     train_x, test_x = rng.uniform(size=(60, 784)), rng.uniform(size=(30, 784))

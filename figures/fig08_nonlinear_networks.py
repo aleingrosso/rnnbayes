@@ -1,23 +1,23 @@
-"""PRX Fig. 8 (fig:gep, gep_dense_b100.pdf): generalization error of trained nonlinear networks against α, β = 100.
+"""Fig. 8 (fig:gep, gep_dense_b100.pdf): generalization error of trained nonlinear networks against α, β = 100.
 
 Theory on the training sets (solid, band: s.e. over sets; nonlinear units through the fixed-data Gaussian equivalence "sur"),
 infinite-width limit (dashed), trained networks (filled circles: mean over the two training sets, bars: s.e. over
 sets; where the four chains of a set differ by more than 20% of their mean, the bar spans all chains). α <= 2.
     (a), (b) erf (blue) and rectified (red) units, N = 100, T = 4, g = 0.9, damped cosine teacher
-        c_k = 0.85^k cos(πk/2) (PRX Table I); single pulse, inputs at every step
-    (c) sequential MNIST (N0 = 98, label ±1 as target at the last step only, PRX App. D.1), linear (orange) and erf
+        c_k = 0.85^k cos(πk/2) (Table I); single pulse, inputs at every step
+    (c) sequential MNIST (N0 = 98, label ±1 as target at the last step only, App. D.1), linear (orange) and erf
         (blue) units, g = 0.9
-The cosine teachers are used as drawn (PRX App. F; Config.teacher_norm = "drawn":
+The cosine teachers are used as drawn (App. F; Config.teacher_norm = "drawn":
 |u⋆|^2/N0 = 1.27 at N0 = 100); sequential MNIST has labels, no teacher.
 
 Runs (M3 Ultra, CPU, idle machine): theory ~5 min with 8 workers; sampling only with --sample, 192 chains (+96 for
 MNIST) of 12000 iterations (ReLU 24000), several tens of CPU-hours. Every chain also stores its posterior-mean
-prediction on the test sequences, for Fig. 11 (prx_fig11_posterior_mean.py). JAX jobs that share the CPU slow down ~200x:
+prediction on the test sequences, for Fig. 11 (fig11_posterior_mean.py). JAX jobs that share the CPU slow down ~200x:
 keep --workers 1 when other jobs run.
-Panel (c) needs data/mnist.pkl.gz (data/get_mnist.sh, SHA-256 checked); without it the panel says so.
+Panel (c) needs data/mnist.pkl.gz (python data/get_mnist.py, SHA-256 checked); without it the panel says so.
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.prx_fig08_nonlinear_networks [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig08_nonlinear_networks [--sample] [--workers 1]
 Output: output/gep_dense_b100.pdf.
 """
 import argparse
@@ -67,7 +67,7 @@ SETS = range(2)
 
 def config(curve: Curve, α: float, seed: int) -> Config:
     """The settings of one (curve, α, training set); P = round(α N), 200 test sequences; cosine teacher as drawn and
-    damped (PRX Table I), MNIST observed at the last step only (App. D.1)."""
+    damped (Table I), MNIST observed at the last step only (App. D.1)."""
     mnist = curve.task == "mnist"
     return Config(N=curve.N, N0=98 if mnist else None, P=int(round(α * curve.N)), T=curve.T, g=curve.g, β=β,
                   units=curve.units, task=curve.task, teacher_norm="unit" if mnist else "drawn",
@@ -93,7 +93,7 @@ def theory_jobs() -> list[tuple[Curve, float, int]]:
 
 def chain_jobs() -> list[runs.ChainJob]:
     """Every HMC chain of the available curves, largest runs first; each also records its posterior-mean prediction
-    on the test sequences (PRX Fig. 11, prx_fig11_posterior_mean.py)."""
+    on the test sequences (Fig. 11, fig11_posterior_mean.py)."""
     jobs = [runs.ChainJob(config(curve, α, seed), c, curve.n_steps, with_mean_output=True)
             for curve in CURVES if available(curve)
             for α in curve.simulation_loads for seed in SETS for c in range(len(runs.CHAIN_STARTS))]
@@ -101,8 +101,8 @@ def chain_jobs() -> list[runs.ChainJob]:
 
 
 def theory_values(curve: Curve, α: float, seed: int, mean: bool) -> tuple[float, float]:
-    """(theory, infinite-width limit) at one (curve, α, set): the test error ε_test (PRX eq:eps), or with mean the
-    error of the posterior-mean prediction (PRX Fig. 11; runs.posterior_mean_theory at θ* and at θ = 0)."""
+    """(theory, infinite-width limit) at one (curve, α, set): the test error ε_test (eq:eps), or with mean the
+    error of the posterior-mean prediction (Fig. 11; runs.posterior_mean_theory at θ* and at θ = 0)."""
     row = theory_point((curve, α, seed))
     if not mean:
         return row["test_error"], row["test_error_lazy"]

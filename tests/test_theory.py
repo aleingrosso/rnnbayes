@@ -11,7 +11,7 @@ from rnnbayes.config import Config
 
 
 def _linear_dense_Σ(θ, config, ξ_a, ξ_b):
-    """Σ_Q of a linear network between two sets of inputs, through the Gaussian equivalence with lin units (= PRX Sec. III A, eq:SigmaQ)."""
+    """Σ_Q of a linear network between two sets of inputs, through the Gaussian equivalence with lin units (= Sec. III A, eq:SigmaQ)."""
     ξ_all = jnp.concatenate([ξ_a, ξ_b])
     channels = equivalence.equivalence_channels(equivalence.prior_statistics(ξ_all, config), config)
     rows, columns = np.arange(len(ξ_a)), np.arange(len(ξ_a), len(ξ_all))
@@ -28,7 +28,7 @@ def _random_θ(T, seed=0):
 
 @pytest.mark.parametrize("task", ["pulse", "seq", "leak"])
 def test_three_forms_of_the_energy_agree(task):
-    """Dense Ψ(Σ_Q) = weight-space Ψ (Woodbury) = single-pulse Ψ (PRX App. B.3, eq:fdpsi, pulse only), at a random θ."""
+    """Dense Ψ(Σ_Q) = weight-space Ψ (Woodbury) = single-pulse Ψ (App. B.3, eq:fdpsi, pulse only), at a random θ."""
     config = Config(N=10, P=7, P_test=3, T=4, g=0.9, task=task)
     data = tasks.make_data(config)
     θ = _random_θ(4)
@@ -134,7 +134,7 @@ def test_prediction_is_the_predictor_of_solve(units, task):
     assert float(jnp.min(variance)) > -1e-10
 
 
-# ---------------------------------------------------------------- single-pulse test error, PRX App. B.3, eq:lin-eps
+# ---------------------------------------------------------------- single-pulse test error, App. B.3, eq:lin-eps
 
 def _pulse_case(P: int, N: int = 20, seed: int = 0):
     """A single-pulse training set, its teacher (u, c) and a random kernel."""
@@ -197,7 +197,7 @@ def test_pulse_test_error_needs_the_teacher_of_the_data():
 # ---------------------------------------------------------------- finite width
 
 def test_finite_width_energy_is_the_saddle_objective_plus_the_prior_correction():
-    """E(θ) - F(θ) = sum_{j=0}^{T-2} (j+1) log s_j + const (PRX App. A.5), at random θ, for a linear task."""
+    """E(θ) - F(θ) = sum_{j=0}^{T-2} (j+1) log s_j + const (App. A.5), at random θ, for a linear task."""
     config = Config(N=30, P=20, T=4, g=0.9, β=50.0, task="seq")
     Ψ = theory.task_energy(config, tasks.make_data(config))
     differences = []
@@ -228,7 +228,7 @@ def test_saddle_point_from_a_given_start():
     np.testing.assert_allclose(again.θ, result.θ, atol=1e-5)
 
 
-# ---------------------------------------------------------------- observed steps (sequential MNIST, PRX App. D.1)
+# ---------------------------------------------------------------- observed steps (sequential MNIST, App. D.1)
 
 def test_dense_and_weight_space_forms_agree_on_the_observed_steps():
     """observed = "last": Ψ and the prediction of the weight-space form equal the dense GP restricted to the outputs
