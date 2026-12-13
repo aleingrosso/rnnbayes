@@ -7,3 +7,6 @@ optax
 matplotlib>=3.10
 # tests
 pytest
+# optional GPU backends (pick one; the package runs on the CPU unless JAX_PLATFORMS names a GPU):
+# jax[cuda12]>=0.11     NVIDIA GPUs (Linux), float64 works          pip install -e ".[cuda]"
+# jax-mps>=0.11.1       Apple GPUs, float32 only (sampling only)    pip install -e ".[mps]"

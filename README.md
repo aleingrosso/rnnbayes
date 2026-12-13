@@ -59,9 +59,45 @@ JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn --sample   # also 
 Every script computes what is missing, stores it in `results/` and draws the figure in `output/`; a second run only
 draws. Panels whose runs are missing say so. Fig. 4 also has `--plot-only` (draw what is stored, list what is missing).
 
-JAX runs on the CPU unless told otherwise (`JAX_PLATFORMS=cpu` is the setting used for the paper's theory). JAX linear
-algebra slows down about 200-fold when several jobs share the CPU: run heavy jobs one at a time, with `--workers 1`
-(the default).
+The package runs on the CPU unless `JAX_PLATFORMS` names a GPU, even when a GPU plugin is installed (`JAX_PLATFORMS=cpu`
+is the setting used for the paper's theory). JAX linear algebra slows down about 200-fold when several jobs share the
+CPU: run heavy jobs one at a time, with `--workers 1` (the default).
+
+### GPUs
+
+| Platform | Install | Run with | Precision |
+|---|---|---|---|
+| CPU | `pip install -r requirements.txt` | nothing (or `JAX_PLATFORMS=cpu`) | float64 |
+| NVIDIA (CUDA) | `pip install -e ".[cuda]"` | `JAX_PLATFORMS=cuda` | float64; `--float32` optional |
+| Apple (MPS) | `pip install -e ".[mps]"` | `JAX_PLATFORMS=mps` | float32 only |
+
+Check a GPU with its tests (left out of a plain `pytest`, skipped where the GPU does not answer):
+
+```bash
+JAX_PLATFORMS=cpu python -m pytest -q          # everything else, on the CPU
+python -m pytest -q -m cuda                    # NVIDIA: theory equals the CPU's, float64 chains run (on a GPU node)
+python -m pytest -q -m mps                     # Apple: theory refuses, float32 chains run (~2 min)
+```
+
+CUDA runs everything, theory and sampling. Consumer cards (GeForce) are much slower in float64 than data-centre cards
+(A100, H100); on them `--float32` can pay off.
+
+Apple GPUs have no float64. On `JAX_PLATFORMS=mps` every array is single precision, so the theory refuses to run and
+only HMC chains with `--float32` can be sampled (MALA, used by Fig. 3, needs float64). Compute the theory on the CPU
+first, then sample on the GPU, one job at a time, and merge:
+
+```bash
+python -m figures.fig08_nonlinear_networks                                      # CPU: theory, stored
+JAX_PLATFORMS=mps python -m figures.fig08_nonlinear_networks --float32 --batch-chains --list-jobs
+JAX_PLATFORMS=mps python -m figures.fig08_nonlinear_networks --float32 --batch-chains --job 0
+python -m figures.merge_jobs                                                        # CPU: merge, then draw
+python -m figures.fig08_nonlinear_networks
+```
+
+`--job` stops after its chains, before any theory or drawing, so it is the way to sample on MPS. On an M-series Mac
+the GPU is not faster than the CPU for these network sizes (N = 200: about 2.5 times slower per HMC step, measured
+with jax-mps 0.11.1); it is there so that the code runs on any machine. Each stored chain records the platform it ran
+on (`platform`).
 
 ### Sampling on a cluster
 

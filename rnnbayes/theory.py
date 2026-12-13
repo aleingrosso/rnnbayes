@@ -58,7 +58,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.optimize import minimize
 
-from rnnbayes import equivalence, kernel
+from rnnbayes import equivalence, kernel, require_float64
 from rnnbayes.config import Config
 from rnnbayes.tasks import PULSE_TASKS, Data, teacher_filter
 
@@ -196,6 +196,7 @@ def saddle_point(F: Callable[[Array], Array], n_theta: int, n_starts: int = 1, m
         A trial point where F or its gradient is not finite (a non-positive-definite K) gets F = 1e12, so that the
         line search backtracks.
     """
+    require_float64("the saddle point")
     value_and_gradient = jax.jit(jax.value_and_grad(F))
 
     def objective(x: np.ndarray) -> tuple[float, np.ndarray]:
@@ -498,6 +499,7 @@ def _energy_and_predictor(config: Config, data: Data, full: bool = False) -> tup
     """θ -> Ψ(θ) on the training set and θ -> test error (full: θ -> (mean, variance, error)), in the exact form for
     config.units and config.task. Task "pulse": the error is App. B.3, eq:lin-eps for the teacher of the data (data.u, as drawn
     or normalized by config.teacher_norm), the mean and variance are those on the test pulses."""
+    require_float64("the task energy and the prediction of the theory")
     T, β, y, observed = config.T, config.β, data.y, config.observed_steps
     pick = (lambda result: result) if full else (lambda result: result[2])
     if config.units == "lin" and config.task in PULSE_TASKS:

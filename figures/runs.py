@@ -68,6 +68,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+import rnnbayes
 from rnnbayes import network, observables, samplers, store, tasks, theory
 from rnnbayes.config import Config
 
@@ -446,7 +447,7 @@ def _save_chain(job: ChainJob, chain: samplers.Chain, data: tasks.Data, root: st
         records["mean_output_deviation"] = mean["mean_output_deviation"]   # for the cross-chain estimate of Fig. 11
 
     values = dict(settings=settings, records=hmc_records(job), acceptance=chain.acceptance, step_size=chain.step_size,
-                  **records)
+                  platform=rnnbayes.PLATFORM, **records)          # where it ran: provenance, not part of its identity
     store.save("hmc_chain", config, values, root)
     if job.keep_final:
         store.save("hmc_final", config, dict(settings=settings, **chain.final._asdict()), root)
@@ -650,9 +651,15 @@ def sample(jobs: list[ChainJob], arguments: argparse.Namespace) -> None:
 
 def sampling_units(jobs: list[ChainJob], arguments: argparse.Namespace) -> list[list[ChainJob]]:
     """The chains as they are run: each alone, or with --batch-chains the HMC chains of one training set together
-    (MALA chains and chains with probe inputs stay alone); with --float32 the HMC chains in single precision."""
+    (MALA chains and chains with probe inputs stay alone); with --float32 the HMC chains in single precision.
+    On a platform without float64 (rnnbayes.DOUBLE_PRECISION False: Apple GPUs) every chain must be float32."""
     if getattr(arguments, "float32", False):
         jobs = [job._replace(precision="float32") if job.sampler == "hmc" else job for job in jobs]
+
+    double = [job for job in jobs if job.precision == "float64"]
+    if double and not rnnbayes.DOUBLE_PRECISION:
+        raise RuntimeError(f"the platform {rnnbayes.PLATFORM!r} has no float64: sample with --float32 (HMC only; "
+                           f"{sum(job.sampler == 'mala' for job in double)} of these chains are MALA, which needs float64)")
 
     if not getattr(arguments, "batch_chains", False):
         return [[job] for job in jobs]

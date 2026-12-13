@@ -13,6 +13,8 @@ dependencies = ["numpy>=2.3", "scipy>=1.16", "jax>=0.11", "jaxlib>=0.11", "optax
 
 [project.optional-dependencies]
 test = ["pytest"]
+cuda = ["jax[cuda12]>=0.11"]          # NVIDIA GPUs (Linux); float64 works
+mps = ["jax-mps>=0.11.1"]             # Apple GPUs; float32 only: HMC sampling with --float32, theory on the CPU
 
 [tool.setuptools]
 packages = ["rnnbayes"]
@@ -20,3 +22,9 @@ packages = ["rnnbayes"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# GPU tests run only when asked for: pytest -m mps (Apple GPU), pytest -m cuda (NVIDIA GPU)
+addopts = "-m 'not mps and not cuda'"
+markers = [
+    "mps: runs on the Apple GPU (jax-mps); select with -m mps",
+    "cuda: runs on an NVIDIA GPU (jax[cuda12]); select with -m cuda",
+]
