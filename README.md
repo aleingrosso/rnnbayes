@@ -24,7 +24,7 @@ figures/           one script per result figure of the paper, runs.py (shared ru
                    merge_jobs.py (cluster jobs)
 tests/             pytest suite (tolerances in each test)
 data/              get_mnist.py: downloads MNIST (SHA-256 checked), needed only for the sequential-MNIST panels
-results/           cache of theory points and HMC chains (folder results/, or $RNNBAYES_RESULTS)
+results/           cache of theory points and HMC chains (created by the scripts, not in the repository)
 output/            the figure PDFs (created by the scripts)
 ```
 
@@ -52,12 +52,17 @@ From this folder (the repository root):
 pip install -r requirements.txt
 python -m pytest -q                                               # tests
 python data/get_mnist.py                                          # only for the MNIST panels (Figs. 2, 4, 8, 10)
-JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn # theory, then the figure from what is stored
+JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn # theory, then the figure
 JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn --sample   # also run the missing HMC chains
 ```
 
-Every script computes what is missing, stores it in `results/` and draws the figure in `output/`; a second run only
-draws. Panels whose runs are missing say so. Fig. 4 also has `--plot-only` (draw what is stored, list what is missing).
+No results are distributed with the code: the scripts compute them. Every script first looks in `results/` (created
+on the first run; set `RNNBAYES_RESULTS` to use another folder) for the theory and chains it needs, computes only what
+is not there yet, saves it there, and draws the figure in `output/`. From a fresh clone a script therefore computes the
+whole theory of its figure; a second run only redraws. The HMC chains are run only with `--sample` (costs in each
+docstring); until then the panels of trained networks say what is missing. Figs. 2(c, d) and 5(b) show the chains of
+Fig. 4, and Fig. 10 the chains of Fig. 8, so those are sampled with the other script. Fig. 4 also has `--plot-only`
+(draw what is stored, list what is missing).
 
 JAX runs on the CPU unless told otherwise (`JAX_PLATFORMS=cpu` is the setting used for the paper's theory). JAX linear
 algebra slows down about 200-fold when several jobs share the CPU: run heavy jobs one at a time, with `--workers 1`

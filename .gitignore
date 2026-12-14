@@ -2,10 +2,8 @@
 output/
 # MNIST (data/get_mnist.py)
 data/*.pkl.gz
-# cluster jobs and last networks of every chain (large)
-results/jobs/
-results/jobs_merged/
-results/hmc_final*
+# cache of theory points and chains, created by the scripts (not distributed)
+results/
 # Python
 __pycache__/
 *.egg-info/
