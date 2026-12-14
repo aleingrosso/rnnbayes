@@ -1,4 +1,4 @@
-"""Tests of rnnbayes.observables: identities (kernel of a network, learned eigenvalues, circular law, a planted outlier,
+"""Tests of rnnbayes.observables: identities (backward covariance of a network, learned eigenvalues, circular law, a planted outlier,
 teacher poles as roots of the filter's recurrence, batch means)."""
 import dataclasses
 
@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from rnnbayes import kernel, network, observables, tasks, theory
+from rnnbayes import backward, network, observables, tasks, theory
 from rnnbayes.config import Config
 
 
@@ -28,17 +28,17 @@ def test_error_is_the_mean_squared_error_and_zero_on_its_own_outputs():
                                rtol=1e-14)
 
 
-def test_network_kernel_equals_the_kernel_of_its_arnoldi_coordinates():
+def test_network_backward_covariance_equals_the_one_of_its_arnoldi_coordinates():
     weights, config = _network()
-    θ = kernel.θ_from_network(weights, config)
-    np.testing.assert_allclose(observables.network_kernel(weights, config), kernel.kernel(θ, config), rtol=1e-11,
+    θ = backward.θ_from_network(weights, config)
+    np.testing.assert_allclose(observables.network_backward_covariance(weights, config), backward.backward_covariance(θ, config), rtol=1e-11,
                                atol=1e-13)
 
 
-def test_network_kernel_refuses_several_readouts():
+def test_network_backward_covariance_refuses_several_readouts():
     weights, config = _network()
     with pytest.raises(ValueError, match="single readout"):
-        observables.network_kernel(weights._replace(V=jnp.ones((config.N, 2))), config)
+        observables.network_backward_covariance(weights._replace(V=jnp.ones((config.N, 2))), config)
 
 
 def test_prior_spectrum_fills_the_unit_disc():
@@ -68,10 +68,10 @@ def test_outliers_are_sorted_by_modulus():
 
 def test_learned_eigenvalues_are_the_krylov_restriction_of_J():
     """eig H(θ)[:T-1, :T-1] = eigenvalues of J^T/sqrt(N) restricted to the orthonormalized span of V, ...,
-    (J^T/√N)^{T-2} V, and = App. B.1, eq:lin-restr, on the gain-free kernel."""
+    (J^T/√N)^{T-2} V, and = App. B.1, eq:lin-restr, on the gain-free backward covariance."""
     weights, config = _network(T=5, seed=5)
     T, N = config.T, config.N
-    θ = kernel.θ_from_network(weights, config)
+    θ = backward.θ_from_network(weights, config)
     learned = np.sort_complex(np.array(observables.learned_eigenvalues(θ, T)))
 
     M = np.array(weights.J).T / np.sqrt(N)
@@ -80,13 +80,13 @@ def test_learned_eigenvalues_are_the_krylov_restriction_of_J():
     restricted = np.sort_complex(np.linalg.eigvals(basis.T @ M @ basis))
     np.testing.assert_allclose(learned, restricted, atol=1e-12)
 
-    Q_v = np.array(kernel.gain_free_kernel(θ, T))
+    Q_v = np.array(backward.gain_free_covariance(θ, T))
     equation_B1 = np.sort_complex(np.linalg.eigvals(np.linalg.solve(Q_v[:T - 1, :T - 1], Q_v[:T - 1, 1:])))
     np.testing.assert_allclose(learned, equation_B1, atol=1e-12)
 
 
 def test_learned_eigenvalues_vanish_at_the_prior_mode():
-    np.testing.assert_allclose(observables.learned_eigenvalues(jnp.zeros(kernel.n_θ(4)), 4), 0.0, atol=1e-15)
+    np.testing.assert_allclose(observables.learned_eigenvalues(jnp.zeros(backward.n_θ(4)), 4), 0.0, atol=1e-15)
 
 
 @pytest.mark.parametrize("task", ["pulse", "slowint", "delay", "osc", "leak", "smooth"])
@@ -176,14 +176,14 @@ def test_finite_width_sampler_agrees_with_importance_sampling_of_the_prior():
     sample = observables.finite_width_θ(config, data, jax.random.PRNGKey(0), np.zeros(6), n_keep=4000, thin=5,
                                         burn_in=1000)
     assert 0.3 < sample.acceptance < 0.8
-    Q_v = np.asarray(jax.vmap(lambda θ: kernel.gain_free_kernel(θ, 3))(jnp.asarray(sample.θ)))
+    Q_v = np.asarray(jax.vmap(lambda θ: backward.gain_free_covariance(θ, 3))(jnp.asarray(sample.θ)))
     mean, error = observables.batch_mean(Q_v, 20)
 
     Ψ = theory.task_energy(config, data)
-    θ_prior = jax.vmap(lambda key: kernel.sample_prior_θ(key, 8, 3))(jax.random.split(jax.random.PRNGKey(1), 400000))
+    θ_prior = jax.vmap(lambda key: backward.sample_prior_θ(key, 8, 3))(jax.random.split(jax.random.PRNGKey(1), 400000))
     log_weights = -0.5 * np.asarray(jax.vmap(Ψ)(θ_prior))
     weights = np.exp(log_weights - log_weights.max())
-    Q_v_prior = np.asarray(jax.vmap(lambda θ: kernel.gain_free_kernel(θ, 3))(θ_prior))
+    Q_v_prior = np.asarray(jax.vmap(lambda θ: backward.gain_free_covariance(θ, 3))(θ_prior))
     reference = np.einsum("n,nij->ij", weights, Q_v_prior) / weights.sum()
     reference_error = np.sqrt(np.einsum("n,nij->ij", weights ** 2, (Q_v_prior - reference) ** 2)) / weights.sum()
     assert abs(reference[0, 0] - 1.0) > 0.3                                  # the data move the posterior
@@ -199,12 +199,12 @@ def test_finite_width_sampler_refuses_nonlinear_units():
 def test_finite_width_spectra_are_the_spectra_of_the_networks_given_theta():
     """Row i is spectrum(J) of network_given_θ(θ_i, fold_in(key, i)); 1e-10 (same algebra, eigenvalues sorted)."""
     N, T = 20, 4
-    θ = np.stack([0.3 * np.random.default_rng(i).standard_normal(kernel.n_θ(T)) for i in range(3)])
+    θ = np.stack([0.3 * np.random.default_rng(i).standard_normal(backward.n_θ(T)) for i in range(3)])
     key = jax.random.PRNGKey(5)
     spectra = observables.finite_width_spectra(θ, key, N, T)
     assert spectra.shape == (3, N)
     for i in range(3):
-        J, _ = kernel.network_given_θ(jnp.asarray(θ[i]), jax.random.fold_in(key, i), N, T)
+        J, _ = backward.network_given_θ(jnp.asarray(θ[i]), jax.random.fold_in(key, i), N, T)
         np.testing.assert_allclose(np.sort_complex(spectra[i]), np.sort_complex(np.asarray(observables.spectrum(J))),
                                    atol=1e-10)
 

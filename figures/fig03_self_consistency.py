@@ -1,25 +1,25 @@
-"""Fig. 3 (fig:selfcons, selfcons.pdf): learning in a linear network: kernel, backward trajectories, predictions.
+"""Fig. 3 (fig:selfcons, selfcons.pdf): learning in a linear network: backward covariance, backward trajectories, predictions.
 
 Linear network, inputs at every step, teacher filter c_k = 1.5 exp(-k Δt/2) sin(2 k Δt) (task "sine"),
 T = 16, leak a = 0.75 (Δt = 0.25), N = N0 = 100, P = 60 (α = 0.6), β = 100, g = 0.9. One column, three panels:
-    (a) the kernel K0 of the random network (θ = 0) and the learned kernel Q at the saddle point, on one colour scale,
+    (a) the backward covariance Q0 of the random network (θ = 0) and the learned backward covariance Q at the saddle point, on one colour scale,
         with a colour bar.
-    (b) backward trajectories w_ik against the lag k Δt, prior (grey) and posterior (orange): ± sqrt of the diagonal
-        of K0 and Q (lines and bands), the root mean square over neurons of sampled networks (circles) and three
-        neurons of one sampled network (thin lines).
-    (c) outputs on a test pulse ξ0 at the first step: prior N(0, |ξ0|^2 K0) (grey) and the posterior predictive at Q
-        (orange; theory.weight_space_posterior), mean (line) and ± one s.d. (band); mean ± s.d. over sampled networks
-        (circles with bars); the teacher c_k u⋆ . ξ0 (dashed). ξ0 is, among 200 draws with the training normalization,
-        the one with the largest |u⋆ . ξ0|.
+    (b) backward trajectories w_ik against the lag k Δt, in untrained (prior, grey) and trained (posterior, orange)
+        networks: ± sqrt of the diagonal of Q0 and Q (lines and bands), the root mean square over neurons of sampled
+        networks (circles) and three neurons of one sampled network (thin lines).
+    (c) outputs on a test pulse ξ0 at the first step, untrained (grey): prior N(0, |ξ0|^2 Q0), and trained (orange):
+        posterior predictive at Q (theory.weight_space_posterior), mean (line) and ± one s.d. (band); mean ± s.d.
+        over sampled networks (circles with bars); the teacher c_k u⋆ . ξ0 (dashed). ξ0 is, among 200 draws with the
+        training normalization, the one with the largest |u⋆ . ξ0|.
 "Sampled networks" are random networks (prior draws, computed here in a second) for the prior, and MALA chains of the
 full network at the same β for the posterior, as in the paper (App. F): 8 chains in two batches of 4 (each 2 MAP +
 2 prior starts; runs.MALA_STARTS_FIG3), 480000 iterations, burn-in 160000, a record every 3200 iterations (100 per
-chain), step size adapted every 100 iterations toward acceptance 0.57, pooled; they record the kernel and the outputs
+chain), step size adapted every 100 iterations toward acceptance 0.57, pooled; they record the backward covariance and the outputs
 on ξ0, and the last network of chain 0 is kept for the three neurons. Until the chains are run (--sample) the
 posterior circles and thin lines are missing and the panels say so.
 
 Data and teacher as drawn (Config.teacher_norm = "drawn": one generator from seed 0 for the
-training inputs and then u⋆, |u⋆|^2 as drawn; tasks.make_data). The kernel shown is the minimum of the free energy
+training inputs and then u⋆, |u⋆|^2 as drawn; tasks.make_data). The backward covariance shown is the minimum of the free energy
 found by theory.solve (3 starts that agree).
 
 Runs (M3 Ultra, CPU): theory 1 point, 3 starts, ~15 s; cached in results ("theory"). Sampling only with
@@ -39,7 +39,7 @@ import numpy as np
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from rnnbayes import kernel, network, observables, tasks, theory  # noqa: E402
+from rnnbayes import backward, network, observables, tasks, theory  # noqa: E402
 from rnnbayes.config import Config  # noqa: E402
 from figures import runs  # noqa: E402
 from figures.style import output_path, use_paper_style  # noqa: E402
@@ -54,10 +54,10 @@ PRIOR, POSTERIOR = "0.55", "#d35400"
 HEIGHT = 5.2                    # figure height in inches (one column, 3.4 wide)
 
 
-def kernels() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """K0 and Q (T, T), and the factor R (T, T) with Q = R R^T."""
+def backward_covariances() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Q0 and Q (T, T), and the factor R (T, T) with Q = R R^T."""
     θ = jnp.asarray(runs.theory_point(CONFIG, n_starts=N_STARTS)["θ"])
-    R0, R = (np.asarray(kernel.kernel_factor(x, CONFIG)) for x in (jnp.zeros_like(θ), θ))
+    R0, R = (np.asarray(backward.covariance_factor(x, CONFIG)) for x in (jnp.zeros_like(θ), θ))
     return R0 @ R0.T, R @ R.T, R
 
 
@@ -76,15 +76,15 @@ def teacher() -> np.ndarray:
 
 
 def chain_jobs() -> list[runs.ChainJob]:
-    """The 8 MALA posterior chains: kernel and outputs on the test pulse at every record, the last network kept."""
+    """The 8 MALA posterior chains: backward covariance and outputs on the test pulse at every record, the last network kept."""
     probe = test_pulse()[None]
-    return [runs.ChainJob(CONFIG, c, MALA_STEPS, with_kernel=True, probe=probe, keep_final=True, sampler="mala",
+    return [runs.ChainJob(CONFIG, c, MALA_STEPS, with_backward_covariance=True, probe=probe, keep_final=True, sampler="mala",
                           start=start, record_every=MALA_RECORD_EVERY)
             for c, start in enumerate(runs.MALA_STARTS_FIG3)]
 
 
 def posterior_outputs(R: np.ndarray, pulse: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Posterior predictive mean (T,) and covariance (T, T) of the outputs on the test pulse at the learned kernel."""
+    """Posterior predictive mean (T,) and covariance (T, T) of the outputs on the test pulse at the learned backward covariance."""
     data = runs.load_data(CONFIG)
     moments = theory.linear_moments(jnp.asarray(data.ξ), jnp.asarray(data.y))
     mean, covariance = theory.weight_space_posterior(jnp.asarray(R), moments, jnp.asarray(pulse[None]), CONFIG.β)
@@ -92,7 +92,7 @@ def posterior_outputs(R: np.ndarray, pulse: np.ndarray) -> tuple[np.ndarray, np.
 
 
 class Sampled(NamedTuple):
-    """What the sampled networks give: mean kernel (T, T), outputs on the pulse (n, T), readouts of one network (T, N)."""
+    """What the sampled networks give: mean backward covariance (T, T), outputs on the pulse (n, T), readouts of one network (T, N)."""
 
     Q: np.ndarray
     outputs: np.ndarray
@@ -100,16 +100,16 @@ class Sampled(NamedTuple):
 
 
 def prior_networks(pulse: np.ndarray) -> Sampled:
-    """N_PRIOR_NETWORKS random networks: their mean kernel, outputs on the pulse, and the readouts of the first."""
+    """N_PRIOR_NETWORKS random networks: their mean backward covariance, outputs on the pulse, and the readouts of the first."""
     keys = jax.random.split(jax.random.PRNGKey(7), N_PRIOR_NETWORKS)
     draws = [network.prior_weights(key, CONFIG.N, CONFIG.input_dimension) for key in keys]
-    Q = np.mean([np.asarray(observables.network_kernel(w, CONFIG)) for w in draws], axis=0)
+    Q = np.mean([np.asarray(observables.network_backward_covariance(w, CONFIG)) for w in draws], axis=0)
     outputs = np.array([np.asarray(network.outputs(w, jnp.asarray(pulse[None]), CONFIG))[0] for w in draws])
     return Sampled(Q, outputs, np.asarray(network.backward_readouts(draws[0], CONFIG)))
 
 
 def posterior_networks() -> Sampled | None:
-    """The stored posterior chains: mean kernel, outputs on the pulse, readouts of the last network of chain 0.
+    """The stored posterior chains: mean backward covariance, outputs on the pulse, readouts of the last network of chain 0.
 
     None until all chains of chain_jobs() have been run (--sample).
     """
@@ -124,15 +124,15 @@ def posterior_networks() -> Sampled | None:
     return Sampled(Q, outputs, None if last is None else np.asarray(network.backward_readouts(last, CONFIG)))
 
 
-def draw_kernels(figure, K0: np.ndarray, Q: np.ndarray, top: float) -> float:
-    """(a) the two kernels as images on one zero-centred diverging scale (Q has negative entries), and a colour bar;
+def draw_backward_covariances(figure, Q0: np.ndarray, Q: np.ndarray, top: float) -> float:
+    """(a) the two backward covariances as images on one zero-centred diverging scale (Q has negative entries), and a colour bar;
     returns the bottom of the images."""
-    largest = max(np.abs(K0).max(), np.abs(Q).max())
+    largest = max(np.abs(Q0).max(), np.abs(Q).max())
     ticks = [0, 5, 10, 15]
     left, right, gap = 0.10, 0.86, 0.035
     width = (right - left - gap) / 2
     height = width * 3.4 / HEIGHT                                 # square images
-    panels = [(K0, r"random network $K_0$", PRIOR), (Q, r"learned $Q$, theory", POSTERIOR)]
+    panels = [(Q0, r"random network $Q_0$", PRIOR), (Q, r"learned $Q$, theory", POSTERIOR)]
     for n, (matrix, label, color) in enumerate(panels):
         axis = figure.add_axes([left + n * (width + gap), top - height, width, height])
         image = axis.imshow(matrix, cmap="RdBu_r", vmin=-largest, vmax=largest)
@@ -154,11 +154,11 @@ def draw_kernels(figure, K0: np.ndarray, Q: np.ndarray, top: float) -> float:
     return top - height
 
 
-def draw_trajectories(axis, K0: np.ndarray, Q: np.ndarray, prior: Sampled, posterior: Sampled | None) -> None:
-    """(b) ± sqrt(diag) of K0 and Q, RMS over neurons of sampled networks, three neurons of one sampled network."""
+def draw_trajectories(axis, Q0: np.ndarray, Q: np.ndarray, prior: Sampled, posterior: Sampled | None) -> None:
+    """(b) ± sqrt(diag) of Q0 and Q, RMS over neurons of sampled networks, three neurons of one sampled network."""
     lag = CONFIG.dt * np.arange(CONFIG.T)
     rng = np.random.default_rng(4)
-    for matrix, sampled, color, label in [(K0, prior, PRIOR, "prior, theory"), (Q, posterior, POSTERIOR, "posterior, theory")]:
+    for matrix, sampled, color, label in [(Q0, prior, PRIOR, "untrained, theory"), (Q, posterior, POSTERIOR, "trained, theory")]:
         spread = np.sqrt(np.diag(matrix))
         axis.fill_between(lag, -spread, spread, color=color, alpha=0.10, lw=0)
         axis.plot(lag, spread, color=color, lw=1.0, label=label)
@@ -182,13 +182,13 @@ def draw_trajectories(axis, K0: np.ndarray, Q: np.ndarray, prior: Sampled, poste
     axis.set_ylabel(r"$w_{ik}$", fontsize=7, labelpad=1)
 
 
-def draw_outputs(axis, K0: np.ndarray, R: np.ndarray, prior: Sampled, posterior: Sampled | None) -> None:
+def draw_outputs(axis, Q0: np.ndarray, R: np.ndarray, prior: Sampled, posterior: Sampled | None) -> None:
     """(c) prior and posterior predictive outputs on the test pulse, sampled mean ± s.d., and the teacher."""
     τ = CONFIG.dt * np.arange(CONFIG.T)
     pulse = test_pulse()
-    theory_prior = (np.zeros(CONFIG.T), np.sum(pulse[0] ** 2) * K0)
-    for (mean, covariance), sampled, color, label in [(theory_prior, prior, PRIOR, "prior, theory"),
-                                                      (posterior_outputs(R, pulse), posterior, POSTERIOR, "posterior, theory")]:
+    theory_prior = (np.zeros(CONFIG.T), np.sum(pulse[0] ** 2) * Q0)
+    for (mean, covariance), sampled, color, label in [(theory_prior, prior, PRIOR, "untrained, theory"),
+                                                      (posterior_outputs(R, pulse), posterior, POSTERIOR, "trained, theory")]:
         sd = np.sqrt(np.clip(np.diag(covariance), 0, None))
         axis.fill_between(τ, mean - sd, mean + sd, color=color, alpha=0.18, lw=0)
         axis.plot(τ, mean, color=color, lw=1.0, label=label)
@@ -207,15 +207,15 @@ def draw_outputs(axis, K0: np.ndarray, R: np.ndarray, prior: Sampled, posterior:
 
 
 def plot() -> None:
-    """One column: (a) kernels, (b) backward trajectories, (c) outputs on a test pulse."""
+    """One column: (a) backward covariances, (b) backward trajectories, (c) outputs on a test pulse."""
     use_paper_style()
-    K0, Q, R = kernels()
+    Q0, Q, R = backward_covariances()
     prior, posterior = prior_networks(test_pulse()), posterior_networks()
     figure = plt.figure(figsize=(3.4, HEIGHT))
     scale = 3.55 / HEIGHT                                         # vertical spacings as in the 3.55-inch draft
-    bottom_of_kernels = draw_kernels(figure, K0, Q, top=1 - 0.08 * scale)
-    figure.text(0.01, 0.985, "(a)  kernels", fontsize=7.5, va="top")
-    top, bottom, gap = bottom_of_kernels - 0.10 * scale, 0.095 * scale, 0.15 * scale
+    bottom_of_covariances = draw_backward_covariances(figure, Q0, Q, top=1 - 0.095 * scale)
+    figure.text(0.01, 0.985, "(a)  backward covariances", fontsize=7.5, va="top")
+    top, bottom, gap = bottom_of_covariances - 0.10 * scale, 0.095 * scale, 0.15 * scale
     height = (top - bottom - gap) / 2
     titles = ("(b)  backward trajectories", "(c)  outputs on a test pulse")
     for n, title in enumerate(titles):
@@ -223,9 +223,9 @@ def plot() -> None:
         axis = figure.add_axes([0.13, y0, 0.84, height])
         figure.text(0.01, y0 + height + 0.045 * scale, title, fontsize=7.5, va="top")
         if n == 0:
-            draw_trajectories(axis, K0, Q, prior, posterior)
+            draw_trajectories(axis, Q0, Q, prior, posterior)
         else:
-            draw_outputs(axis, K0, R, prior, posterior)
+            draw_outputs(axis, Q0, R, prior, posterior)
 
         if posterior is None:
             axis.text(0.01, 0.02, "posterior samples: needs --sample", transform=axis.transAxes, fontsize=5.5,

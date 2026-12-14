@@ -1,4 +1,4 @@
-"""Nonlinear units: the fixed-data Gaussian equivalence and the output covariance Σ^φ(Q) it gives (Sec. V, App. A.6-A.7).
+"""Nonlinear units: the fixed-data Gaussian equivalence and the output kernel K^φ_Q it gives (Sec. V, App. A.6-A.7).
 
 1. Prior statistics on the given inputs (all samples, training then test). Under the prior the fields of one neuron are
    jointly Gaussian at large N with the covariance of the DMFT recursion on the actual inputs,
@@ -10,12 +10,12 @@
 2. Decomposition φ(h^μ(t)) = φ0^μ(t) + φ1^μ(t) h^μ(t) + ρ^μ(t), with φ0 = E φ(h), φ1 = E φ'(h) and residual covariance
    K_res = C_φ - φ0 φ0^T - φ1 φ1^T C_h  (App. A.6, eq:app-stein, eq:app-Kres).
 3. The Gaussian-equivalent network is linear, with per-sample gains in the propagator. Its output covariance is linear
-   in the kernel, a sum over channels (App. A.7, eq:app-sigphi). The paper writes it in the basis of the readouts w_k with path
-   weights b^μ_{ts} (App. A.7, eq:app-bts) and d^μ_{ts} (App. A.7, eq:app-rhohat); the code writes it in the gain-free basis
-   v_k = (J^T / sqrt(N))^k V, with kernel Q_v (kernel.gain_free_kernel). Since w_k = sum_j B_kj v_j,
-   Q = B Q_v B^T, and the path weights in the v basis are B^T b and B^T d:
+   in the kernel, a sum over channels (App. A.7, eq:app-sigphi). The paper writes it in the basis of the readouts w_k with
+   coefficients b^μ_{ts} (App. A.7, eq:app-bts) and d^μ_{ts} (App. A.7, eq:app-rhohat); the code writes it in the
+   gain-free basis v_k = (J^T / sqrt(N))^k V, with backward covariance Q_v (backward.gain_free_covariance).
+   Since w_k = sum_j B_kj v_j, Q = B Q_v B^T, and the coefficients in the v basis are B^T b and B^T d:
 
-       Σ^φ[(μ t), (ν t')] = sum_channels sum_{s, s'} source^{μν}(s, s') d_{μ t s}^T Q_v d_{ν t' s'}
+       K^φ[(μ t), (ν t')] = sum_channels sum_{s, s'} source^{μν}(s, s') d_{μ t s}^T Q_v d_{ν t' s'}
 
    "sur" (the approximation of the paper, default):  inputs G with design φ1^μ(t) b^μ_{ts}, where b^μ_{ts} (code:
        `propagator_coefficients`) are the coefficients of prod_{r=s}^{t-1} (a + g_tilde φ1^μ(r) z) in powers of z,
@@ -26,10 +26,10 @@
        g_tilde^2 K_res at the same overlaps (no shift, no cross terms), the residual is read out directly, the gains in
        the propagator are the population mean of φ1 (over training and test samples), and the mean
        is propagated like a residual.
-   At Q_v = I (i.e. Q = K_0, the untrained network) "sur" reproduces the exact prior covariance C_φ; "old" does so only when the
+   At Q_v = I (i.e. Q = Q_0, the untrained network) "sur" reproduces the exact prior covariance C_φ; "old" does so only when the
    gains are the same for every sample (lin, relu), because of its population gains.
 
-Units: lin, φ(h) = h (then φ0 = 0, φ1 = 1, K_res = 0 and Σ^φ is the linear Σ_Q); erf, erf(sqrt(π) h / 2), whose
+Units: lin, φ(h) = h (then φ0 = 0, φ1 = 1, K_res = 0 and K^φ_Q is the linear K_Q); erf, erf(sqrt(π) h / 2), whose
 second moment is the arcsine kernel; relu, max(h, 0), the arc-cosine kernel, φ0 = sqrt(var / 2π), φ1 = 1/2.
 
 Deliberately not here: the saddle point, the task energy and the predictor (in `theory`).
@@ -37,10 +37,10 @@ Deliberately not here: the saddle point, the task energy and the predictor (in `
 Public, in reading order:
     PriorStatistics          G, C_h, C_φ, φ0, φ1, K_res of the untrained network on the data
     prior_statistics         the DMFT recursion on the given inputs
-    propagator_coefficients  the path weights b^μ_{ts} in the v basis (coefficients of the per-sample propagators)
+    propagator_coefficients  the coefficients b^μ_{ts} in the v basis (of the per-sample propagators)
     Channel                  one source covariance and its readout design
     equivalence_channels         the channels of config.equivalence ("sur" or "old")
-    equivalence_kernel           Σ^φ(Q_v) on chosen rows and columns of samples
+    equivalence_kernel           the kernel K^φ(Q_v) on chosen rows and columns of samples
     residual_draws           Gaussian residuals ρ with covariance K_res, independent across neurons
     equivalent_activities    fields of the Gaussian-equivalent network with given weights and residuals
 """
@@ -124,7 +124,7 @@ def prior_statistics(ξ: Array, config: Config) -> PriorStatistics:
 
 
 def propagator_coefficients(φ1: Array, config: Config) -> Array:
-    """Path weights b^μ_{ts} in the v basis: coefficients of prod_{r=s}^{t-1} (a + g_tilde φ1^μ(r) z) (App. A.7, eq:app-hsol to eq:app-bts).
+    """Coefficients b^μ_{ts} in the v basis, of prod_{r=s}^{t-1} (a + g_tilde φ1^μ(r) z) (App. A.7, eq:app-hsol to eq:app-bts).
 
     w̃^μ_{ts} = A_s^{μT} ... A_{t-1}^{μT} V = sum_k b^μ_{ts,k} v_k with v_k = (J^T / sqrt(N))^k V; b^μ_{tt} = e_0, and
     b^μ_{ts} = 0 for s > t. (The paper's b^μ_{ts} are the same weights in the w_k basis.)
@@ -178,12 +178,12 @@ def equivalence_channels(statistics: PriorStatistics, config: Config) -> tuple[C
 
 
 def equivalence_kernel(Q_v: Array, channels: tuple[Channel, ...], rows: np.ndarray, columns: np.ndarray) -> Array:
-    """The output covariance Σ^φ(Q_v) between the samples `rows` and `columns` (App. A.7, eq:app-sigphi).
+    """The kernel K^φ(Q_v), the output covariance, between the samples `rows` and `columns` (App. A.7, eq:app-sigphi).
 
-    Σ^φ[(μ t), (ν t')] = sum_channels sum_{s, s'} source^{μν}(s, s') design_{μ t s}^T Q_v design_{ν t' s'}
+    K^φ[(μ t), (ν t')] = sum_channels sum_{s, s'} source^{μν}(s, s') design_{μ t s}^T Q_v design_{ν t' s'}
 
     Args:
-        Q_v: (T, T) gain-free kernel.
+        Q_v: (T, T) gain-free backward covariance.
         channels: from `equivalence_channels`.
         rows: (n_a,) sample indices μ (into training-then-test order).
         columns: (n_b,) sample indices ν.

@@ -50,7 +50,7 @@ class Config:
         g: gain of the recurrent couplings; 0.9, the default, is the gain of most experiments of the paper (Fig. 4 also
             uses g = 0.4 and 0.5; never g = 1 in new runs).
         dt: 1 - a, the leak a = 1 - dt (the Euler step Δt of App. E). The paper uses a = 0.5, a = 0.75 in Figs. 1 and 3,
-            and a = 1 - Δt at four step sizes in Fig. 12.
+            and a = 1 - Δt at four step sizes in Fig. 11.
         β: likelihood precision (inverse temperature of the training error).
         κ: activity cost κ sum_{μ,t} |h^μ(t)|^2 added to the energy (not in the paper);
             0, the default, is the paper's model.
@@ -59,7 +59,7 @@ class Config:
         input_scale: amplitude of the inputs of the task "smooth"; 1 for every other task.
         equivalence: the fixed-data Gaussian equivalence for nonlinear units, "sur" (the approximation of the paper,
             App. A.6-A.7) or "old" (an earlier variant, kept for comparison; residuals as additional inputs).
-        teacher_norm: the teacher direction u⋆, "unit" (normalized to |u⋆|^2 = its dimension; Figs. 4, 5a,c, 12)
+        teacher_norm: the teacher direction u⋆, "unit" (normalized to |u⋆|^2 = its dimension; Figs. 4, 5a,c, 11)
             or "drawn" (the Gaussian draw as it comes, |u⋆|^2/N0 = 1.17-1.27; Figs. 2a, 3, 5b, 7, 8 and the
             single-pulse spectrum of Fig. 4a; App. F). See `tasks` for the draws.
         teacher_damping: r of the damped teacher c_k = r^k cos(π k/2) of the tasks in DAMPED_TASKS ("pulse", "seq",

@@ -1,4 +1,4 @@
-"""What is measured on a network or a saddle point: errors, the spectrum of J / sqrt(N), and the learned kernel.
+"""What is measured on a network or a saddle point: errors, the spectrum of J / sqrt(N), and the learned backward covariance.
 
 On a sampled network (the `record` functions given to `samplers`):
 
@@ -6,7 +6,7 @@ On a sampled network (the `record` functions given to `samplers`):
               training data (App. B.3; the test error ε_test, Sec. II, eq:eps, is its average over posterior samples)
     spectrum  eigenvalues λ_J of J / sqrt(N); the bulk fills the unit disc, outliers lie beyond it (Sec. IV.A, App. B.1).
               Eigenvalues of A follow as λ_A = a + g_tilde λ_J; only λ_J is reported (as in the paper)
-    kernel    Q = w w^T / N of the back-propagated readouts, to compare with Q(θ*) of the theory (Sec. III A, eq:Qdef)
+    network_backward_covariance  Q = w w^T / N of the back-propagated readouts, to compare with Q(θ*) of the theory (Sec. III A, eq:Qdef)
     gains     slope through the origin of φ(h_i) against h_i across neurons, per sequence and time, to compare with
               the prior gains φ1 of the Gaussian equivalence (Sec. V.B, Fig. 7a; not the mean derivative ⟨φ'(h)⟩)
 
@@ -18,8 +18,8 @@ On the theory side:
                          The threshold of Fig. 5 is defined on them; they are never drawn as the theory's
                          prediction of the outliers of a spectrum (that is the finite-width spectrum)
     finite-width spectrum  eigenvalues of J / sqrt(N) of linear networks drawn from the exact finite-N posterior of the
-                         kernel: θ sampled from E(θ) = -log p_N(θ) + Ψ(θ)/2 (`theory.finite_width_energy`) by MALA,
-                         then one network per kept θ from the conditional law given θ (`kernel.network_given_θ`); the
+                         backward covariance: θ sampled from E(θ) = -log p_N(θ) + Ψ(θ)/2 (`theory.finite_width_energy`) by MALA,
+                         then one network per kept θ from the conditional law given θ (`backward.network_given_θ`); the
                          theory markers of Figs. 4, 7b and 12c (App. B.2; sampler App. F). For the erf networks
                          of Fig. 7 Ψ is that of the Gaussian equivalence (an approximation, see `finite_width_θ`)
     outlier groups       the outliers of those networks grouped as in App. B.2: an isolated outlier (a ring at its
@@ -34,7 +34,7 @@ the current paper); spectra of A (the convention is J).
 
 Public, in reading order:
     error                mean squared error of the outputs on a data set
-    network_kernel       Q = w w^T / N of a network, (T, T)
+    network_backward_covariance       Q = w w^T / N of a network, (T, T)
     spectrum             eigenvalues of J / sqrt(N), (N,)
     measured_gains       the gain of the units in a network, per sequence and time, (P, T)
     outliers             the eigenvalues beyond a radius, largest first
@@ -59,7 +59,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.cluster.hierarchy import fcluster, linkage
 
-from rnnbayes import kernel, network, samplers, tasks, theory
+from rnnbayes import backward, network, samplers, tasks, theory
 from rnnbayes.config import Config
 from rnnbayes.network import Weights
 
@@ -91,20 +91,20 @@ def error(weights: Weights, ξ: Array, y: Array, config: Config) -> Array:
     return jnp.mean(((network.outputs(weights, ξ, config) - y)[:, config.observed_steps]) ** 2)
 
 
-def network_kernel(weights: Weights, config: Config) -> Array:
-    """The kernel of a network, Q_{kk'} = w_k . w_k' / N, w_k = (A^T)^k V (Sec. III, eq:ydirect; Sec. III A, eq:Qdef).
+def network_backward_covariance(weights: Weights, config: Config) -> Array:
+    """The backward covariance of a network, Q_{kk'} = w_k . w_k' / N, w_k = (A^T)^k V (Sec. III, eq:ydirect; Sec. III A, eq:Qdef).
 
-    Equal to kernel.kernel(θ_from_network(weights), config); the sample-side counterpart of Q(θ*).
+    Equal to backward.backward_covariance(θ_from_network(weights), config); the sample-side counterpart of Q(θ*).
 
     Args:
         weights: the network; V must be (N,).
         config: uses a, g_tilde, T.
 
     Returns:
-        (T, T) kernel, lags k, k' = 0..T-1.
+        (T, T) backward covariance, lags k, k' = 0..T-1.
     """
     if weights.V.ndim != 1:
-        raise ValueError(f"network_kernel needs a single readout V of shape (N,), got {weights.V.shape}")
+        raise ValueError(f"network_backward_covariance needs a single readout V of shape (N,), got {weights.V.shape}")
 
     w = network.backward_readouts(weights, config)
     return w @ w.T / weights.J.shape[0]
@@ -250,7 +250,7 @@ def learned_eigenvalues(θ: Array, T: int) -> Array:
     """λ_c: the learned eigenvalues, of the matrix C of J^T / sqrt(N) on span(w_0..w_{T-2}) (App. B.1, eq:lin-restr).
 
     eig H(θ)[:T-1, :T-1]  =  eig(Q_v[:T-1, :T-1]^{-1} Q_v^{(1)}),  Q_v^{(1)}_{kk'} = Q_v(k, k'+1),
-    with Q_v the gain-free kernel; already in J units, for every unit type.
+    with Q_v the gain-free backward covariance; already in J units, for every unit type.
 
     Args:
         θ: (T(T+1)/2,) Arnoldi coordinates, e.g. the saddle point θ*.
@@ -263,7 +263,7 @@ def learned_eigenvalues(θ: Array, T: int) -> Array:
         Not a prediction of the outliers of J / sqrt(N) at finite N (those come from the determinant criterion of
         App. B.1, or from networks of the finite-width theory, `finite_width_spectra`).
     """
-    return jnp.linalg.eigvals(kernel.hessenberg(θ, T)[:T - 1, :T - 1])
+    return jnp.linalg.eigvals(backward.hessenberg(θ, T)[:T - 1, :T - 1])
 
 
 class FiniteWidthSample(NamedTuple):
@@ -313,7 +313,7 @@ def finite_width_θ(config: Config, data: tasks.Data, key: Array, start: np.ndar
 
     Ψ = theory.task_energy(config, data)
     E = jax.jit(lambda θ: theory.finite_width_energy(θ, config, Ψ))
-    mode = theory.saddle_point(E, kernel.n_θ(config.T), start=start).θ
+    mode = theory.saddle_point(E, backward.n_θ(config.T), start=start).θ
     hessian = hessian_matrix(E, jnp.asarray(mode))
     chain = samplers.run_mala(jax.value_and_grad(E), jnp.asarray(mode), key, n_steps=burn_in + n_keep * thin,
                               record=lambda θ: θ, record_every=thin, step_size=0.5, burn_in=burn_in, adapt_every=50,
@@ -327,7 +327,7 @@ def hessian_matrix(f: Callable[[Array], Array], x: Array, chunk: int = 32) -> np
     """The Hessian of a scalar function f at x, ∂²f/∂x_i∂x_j, symmetrized, by forward-over-reverse products with
     `chunk` directions at a time.
 
-    Chunks, not jax.hessian: at T = 65 (Fig. 12, Δt = 0.125) θ has 2145 coordinates, and the full Hessian computed in
+    Chunks, not jax.hessian: at T = 65 (Fig. 11, Δt = 0.125) θ has 2145 coordinates, and the full Hessian computed in
     one batch needs tens of GB.
 
     Args:
@@ -346,7 +346,7 @@ def hessian_matrix(f: Callable[[Array], Array], x: Array, chunk: int = 32) -> np
 
 
 def finite_width_spectra(θ: np.ndarray, key: Array, N: int, T: int) -> np.ndarray:
-    """Eigenvalues of J / sqrt(N) of one network per θ, drawn from the conditional law given θ (`kernel.network_given_θ`).
+    """Eigenvalues of J / sqrt(N) of one network per θ, drawn from the conditional law given θ (`backward.network_given_θ`).
 
     With θ from `finite_width_θ`, these are networks of the finite-width theory: their outliers beyond
     `outlier_edge(N)` are the theory markers of Figs. 4, 7b, 12c (App. B.2; never the learned eigenvalues λ_c).
@@ -360,7 +360,7 @@ def finite_width_spectra(θ: np.ndarray, key: Array, N: int, T: int) -> np.ndarr
     Returns:
         (n, N) complex eigenvalues.
     """
-    draw = jax.jit(lambda θ_i, key_i: spectrum(kernel.network_given_θ(θ_i, key_i, N, T)[0]))
+    draw = jax.jit(lambda θ_i, key_i: spectrum(backward.network_given_θ(θ_i, key_i, N, T)[0]))
     return np.stack([np.asarray(draw(jnp.asarray(θ_i), jax.random.fold_in(key, i))) for i, θ_i in enumerate(θ)])
 
 

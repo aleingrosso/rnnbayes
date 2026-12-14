@@ -37,7 +37,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.optimize import brentq
 
-from rnnbayes import kernel, observables, theory
+from rnnbayes import backward, observables, theory
 from rnnbayes.config import Config
 
 Array = jax.Array
@@ -83,7 +83,7 @@ def large_N_energy(Q: Array, α: float, β: float, c: Array, n_nodes: int = 600)
     Marchenko-Pastur law of d_i and κ_i^2 = 1, App. B.1).
 
     Args:
-        Q: (T, T) kernel.
+        Q: (T, T) backward covariance.
         α: P/N0.
         β: likelihood precision.
         c: (T,) teacher filter.
@@ -103,7 +103,7 @@ def high_temperature_energy(Q: Array, κ: float, c: Array) -> Array:
     """Ψ/N at β -> 0 with κ = α β fixed: κ c^T (I + κ Q)^{-1} c + log det(I + κ Q) (App. B.1), up to a constant.
 
     Args:
-        Q: (T, T) kernel.
+        Q: (T, T) backward covariance.
         κ: α β.
         c: (T,) teacher filter.
 
@@ -120,7 +120,7 @@ def zero_temperature_energy(Q: Array, α: float, c: Array) -> Array:
     Every Marchenko-Pastur eigenvalue is positive for α < 1, so (d Q + I/β)^{-1} -> (d Q)^{-1}.
 
     Args:
-        Q: (T, T) kernel.
+        Q: (T, T) backward covariance.
         α: P/N0, < 1.
         c: (T,) teacher filter.
 
@@ -142,9 +142,9 @@ def large_N_saddle_point(energy: Callable[[Array], Array], config: Config, n_sta
         SaddlePoint (F per neuron).
     """
     def F(θ: Array) -> Array:
-        return kernel.rate(θ, config.T) + energy(kernel.kernel(θ, config)) / 2
+        return backward.rate(θ, config.T) + energy(backward.backward_covariance(θ, config)) / 2
 
-    return theory.saddle_point(F, kernel.n_θ(config.T), n_starts)
+    return theory.saddle_point(F, backward.n_θ(config.T), n_starts)
 
 
 def thin_pulse_basis(ξ: Array, y: Array) -> theory.PulseBasis:

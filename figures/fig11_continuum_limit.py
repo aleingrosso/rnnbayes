@@ -1,4 +1,4 @@
-"""Fig. 12 (fig:ct, ct_pulse.pdf, App. E): continuum limit of a linear network trained on a single pulse.
+"""Fig. 11 (fig:ct, ct_pulse.pdf, App. E): continuum limit of a linear network trained on a single pulse.
 
 Teacher defined in physical time, the damped oscillation exp(-0.2 τ) cos(1.5 τ) for τ = (t - 1) Δt <= 8 (task "damped");
 g = 0.9, α = 2, β = 1000 Δt (the likelihood has a limit as Δt -> 0); the Euler step Δt = 0.5 ... 0.0625 is refined at
@@ -11,7 +11,7 @@ at N = 200 on training set 0 at Δt = 0.25 and 0.125.
         chain 0 at Δt = 0.125, same pulse and normalization.
     (c) the learned pair of J/sqrt(N) at the sampled steps: the theory at the width and on the training set of the
         sampled networks (N = 200, set 0), the mean of the upper outliers (|λ_J| > 1.15) of the networks drawn from the
-        finite-width law of the kernel (runs.finite_width_spectrum, App. B.2; isolated, s.d. ~1e-3: open rings,
+        finite-width law of the backward covariance (runs.finite_width_spectrum, App. B.2; isolated, s.d. ~1e-3: open rings,
         colour = Δt); the teacher pole of each sampled step (small +) and of continuous time, (1 + s)/g with
         s = -0.2 + 1.5i (large +), sampled outliers (diamonds, mean ± s.d.) and the sampled bulk (grey), the unit
         circle (dashed). No learned eigenvalue λ_c is drawn.
@@ -29,7 +29,7 @@ iteration at Δt = 0.25 and 0.125 (3.3 h and 6 h per chain, ~37 h serial). JAX j
 jobs run.
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.fig12_continuum_limit [--sample] [--workers 1]
+    JAX_PLATFORMS=cpu python -m figures.fig11_continuum_limit [--sample] [--workers 1]
 Output: output/ct_pulse.pdf.
 """
 import argparse
@@ -43,7 +43,7 @@ import matplotlib.pyplot as plt  # noqa: E402  (after the backend is chosen)
 from matplotlib import patheffects  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
-from rnnbayes import kernel, network, observables, tasks, theory  # noqa: E402
+from rnnbayes import backward, network, observables, tasks, theory  # noqa: E402
 from rnnbayes.config import Config  # noqa: E402
 from figures import runs  # noqa: E402
 from figures import style  # noqa: E402
@@ -102,7 +102,7 @@ def predicted_response(dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """τ, mean and s.d. of the theory's prediction on the shown pulse (set 0), divided by its projection."""
     configuration = config(dt, THEORY_N)
     data, i = runs.load_data(configuration), shown_pulse(configuration)
-    Q = kernel.kernel(theory_point((dt, 0))["θ"], configuration)
+    Q = backward.backward_covariance(theory_point((dt, 0))["θ"], configuration)
     mean, variance, _ = theory.pulse_prediction(Q, theory.pulse_basis(data.ξ, data.y), data.ξ, data.ξ_test[i:i + 1],
                                                 data.y_test[i:i + 1], configuration.β)
     projection = data.y_test[i, 0]
@@ -272,7 +272,7 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, default=1, help="parallel processes (JAX: keep 1 on a shared CPU)")
     runs.add_job_options(parser)
     arguments = parser.parse_args()
-    if runs.run_job_option(arguments, chain_jobs(), "fig12"):
+    if runs.run_job_option(arguments, chain_jobs(), "fig11"):
         raise SystemExit
 
     runs.run_parallel(theory_point, theory_jobs(), arguments.workers)

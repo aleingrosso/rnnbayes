@@ -26,7 +26,7 @@ Tasks (Config.task), with the names and figures of the paper (Figs. 2, 4, 8, 12;
     random   one input at t = 1, random Gaussian labels                         (not in the paper)
     damped   one input at t = 1, filter exp(-0.2 k dt) cos(1.5 k dt): a damped oscillation in physical time,
              poles e^{(-0.2 ± 1.5i) dt}; the teacher of the continuum limit, not the "damped oscillation" of the
-             single pulse                                                       (App. E, Fig. 12)
+             single pulse                                                       (App. E, Fig. 11)
     seq      inputs at every step, filter r^k cos(π k / 2) as the pulse        (Fig. 8b, r = 0.85; App. D.1)
     slowint  slow integration: inputs at every step, filter 0.95^k             (not in the paper)
     delay    delayed recall: inputs at every step, filter delta_{k,3}          (Figs. 2c, 4c,g; Table I)

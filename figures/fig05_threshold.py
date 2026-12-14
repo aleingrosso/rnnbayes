@@ -8,7 +8,7 @@ T = 4, g = 0.9, a = 0.5, N0 = N; λ_c is the leading learned eigenvalue (App. B.
     (b) path of the learned outlier in the upper half plane as α grows (color), for one teacher as drawn
         (|u⋆|^2/N0 = 1.17, App. F) at N = 200, with a training set drawn from seed 0 at each α (the pulse spectrum
         set of Fig. 4(a) at α = 2): at each α, the mean ± s.d. of the outliers (beyond 1 + 2.1/sqrt(N), upper half
-        plane) of the 80 networks drawn from the finite-width law of the kernel (runs.finite_width_spectrum, sampler
+        plane) of the 80 networks drawn from the finite-width law of the backward covariance (runs.finite_width_spectrum, sampler
         seed i + 1 at the i-th α), shown where at least half of the
         networks have such an outlier; toward the teacher's pole (cross), over the eigenvalues of J/sqrt(N) of the
         Fig. 4(a) chains at α = 2 (grey: bulk; diamond: mean ± s.d. of the sampled outlier, 200 networks from four
@@ -17,7 +17,7 @@ T = 4, g = 0.9, a = 0.5, N0 = N; λ_c is the leading learned eigenvalue (App. B.
         limit (dashed), and the first crossing on 6 nested training sets at N = 400 (mean ± s.d.)
 
 The large-N energies are in rnnbayes.threshold. Every large-N maximization (the curve of (a), α_c(β) in (c) and the
-high-temperature limit) starts from the prior kernel θ = 0 and three random kernels (N_STARTS = 4, App. B.1), and
+high-temperature limit) starts from the prior backward covariance θ = 0 and three random ones (N_STARTS = 4, App. B.1), and
 the script warns when the starts do not reach the same free energy (relative tolerance START_AGREEMENT); the rows
 record how many maximizations disagreed ("starts_disagree").
 
@@ -45,7 +45,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from figures import fig04_what_networks_learn as fig4  # noqa: E402  (the α = 2 pulse spectrum set)
 from figures import runs  # noqa: E402
 from figures import style  # noqa: E402
-from rnnbayes import kernel, observables, store, tasks, theory, threshold  # noqa: E402
+from rnnbayes import backward, observables, store, tasks, theory, threshold  # noqa: E402
 from rnnbayes.config import TEACHER_DAMPING, Config  # noqa: E402
 
 PULSE = Config(T=4, g=0.9, dt=0.5, task="pulse", P_test=1,      # N, P, β, seed set per run; one test sequence (unused)
@@ -65,7 +65,7 @@ CROSSING_βS = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0]
 CROSSING_N, CROSSING_SETS = 400, range(6)
 LARGE_N_CURVE = np.geomspace(0.012, 0.96, 60)       # α of the dashed line in (a)
 
-N_STARTS = 4                 # large-N maximizations: the prior kernel and three random kernels (App. B.1)
+N_STARTS = 4                 # large-N maximizations: the prior backward covariance and three random ones (App. B.1)
 ZERO_TEMPERATURE_STARTS = 5
 START_AGREEMENT = 1e-6       # starts agree when their free energies differ by less than this, relative to the best
 
@@ -77,9 +77,9 @@ def nested_radii(config: Config, P_values: np.ndarray) -> np.ndarray:
     for P in P_values:
         basis = threshold.thin_pulse_basis(jnp.array(data.ξ[:P]), jnp.array(data.y[:P]))
         config_P = dataclasses.replace(config, P=int(P))
-        F = lambda θ: theory.free_energy(θ, config_P, lambda θ: theory.pulse_energy(kernel.kernel(θ, config_P),
+        F = lambda θ: theory.free_energy(θ, config_P, lambda θ: theory.pulse_energy(backward.backward_covariance(θ, config_P),
                                                                                     basis, config.β))
-        θ = theory.saddle_point(F, kernel.n_θ(config.T)).θ
+        θ = theory.saddle_point(F, backward.n_θ(config.T)).θ
         radii.append(abs(threshold.leading_eigenvalue(θ, config.T)))
 
     return np.array(radii)

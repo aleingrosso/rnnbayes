@@ -6,39 +6,39 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from rnnbayes import equivalence, kernel, tasks, theory
+from rnnbayes import backward, equivalence, tasks, theory
 from rnnbayes.config import Config
 
 
-def _linear_dense_Σ(θ, config, ξ_a, ξ_b):
-    """Σ_Q of a linear network between two sets of inputs, through the Gaussian equivalence with lin units (= Sec. III A, eq:SigmaQ)."""
+def _linear_dense_K(θ, config, ξ_a, ξ_b):
+    """The kernel K_Q of a linear network between two sets of inputs, through the Gaussian equivalence with lin units (= Sec. III A, eq:SigmaQ)."""
     ξ_all = jnp.concatenate([ξ_a, ξ_b])
     channels = equivalence.equivalence_channels(equivalence.prior_statistics(ξ_all, config), config)
     rows, columns = np.arange(len(ξ_a)), np.arange(len(ξ_a), len(ξ_all))
-    Q_v = kernel.gain_free_kernel(θ, config.T)
+    Q_v = backward.gain_free_covariance(θ, config.T)
     return (equivalence.equivalence_kernel(Q_v, channels, rows, rows), equivalence.equivalence_kernel(Q_v, channels, columns, rows),
             jnp.diag(equivalence.equivalence_kernel(Q_v, channels, columns, columns)))
 
 
 def _random_θ(T, seed=0):
-    return 0.3 * jax.random.normal(jax.random.PRNGKey(seed), (kernel.n_θ(T),))
+    return 0.3 * jax.random.normal(jax.random.PRNGKey(seed), (backward.n_θ(T),))
 
 
 # ---------------------------------------------------------------- identities
 
 @pytest.mark.parametrize("task", ["pulse", "seq", "leak"])
 def test_three_forms_of_the_energy_agree(task):
-    """Dense Ψ(Σ_Q) = weight-space Ψ (Woodbury) = single-pulse Ψ (App. B.3, eq:fdpsi, pulse only), at a random θ."""
+    """Dense Ψ(K_Q) = weight-space Ψ (Woodbury) = single-pulse Ψ (App. B.3, eq:fdpsi, pulse only), at a random θ."""
     config = Config(N=10, P=7, P_test=3, T=4, g=0.9, task=task)
     data = tasks.make_data(config)
     θ = _random_θ(4)
-    Σ_train, _, _ = _linear_dense_Σ(θ, config, data.ξ, data.ξ_test)
-    dense = theory.data_energy(Σ_train, data.y.ravel(), config.β)
-    weight_space = theory.weight_space_energy(kernel.kernel_factor(θ, config), theory.linear_moments(data.ξ, data.y),
+    K_train, _, _ = _linear_dense_K(θ, config, data.ξ, data.ξ_test)
+    dense = theory.data_energy(K_train, data.y.ravel(), config.β)
+    weight_space = theory.weight_space_energy(backward.covariance_factor(θ, config), theory.linear_moments(data.ξ, data.y),
                                               config.β)
     assert np.isclose(weight_space, dense, rtol=1e-11)
     if task == "pulse":
-        pulse = theory.pulse_energy(kernel.kernel(θ, config), theory.pulse_basis(data.ξ, data.y), config.β)
+        pulse = theory.pulse_energy(backward.backward_covariance(θ, config), theory.pulse_basis(data.ξ, data.y), config.β)
         assert np.isclose(pulse, dense, rtol=1e-11)
 
 
@@ -46,38 +46,38 @@ def test_weight_space_prediction_equals_the_dense_prediction():
     config = Config(N=10, P=7, P_test=5, T=4, g=0.9, task="seq")
     data = tasks.make_data(config)
     θ = _random_θ(4, 1)
-    Σ_train, Σ_cross, Σ_test = _linear_dense_Σ(θ, config, data.ξ, data.ξ_test)
-    dense = theory.gp_prediction(Σ_train, Σ_cross, Σ_test, data.y.ravel(), data.y_test.ravel(), config.β)
-    weight_space = theory.weight_space_prediction(kernel.kernel_factor(θ, config), theory.linear_moments(data.ξ, data.y),
+    K_train, K_cross, K_test = _linear_dense_K(θ, config, data.ξ, data.ξ_test)
+    dense = theory.gp_prediction(K_train, K_cross, K_test, data.y.ravel(), data.y_test.ravel(), config.β)
+    weight_space = theory.weight_space_prediction(backward.covariance_factor(θ, config), theory.linear_moments(data.ξ, data.y),
                                                   data.ξ_test, data.y_test, config.β)
     for new, reference in zip(weight_space, dense):
         np.testing.assert_allclose(new, reference, rtol=1e-10, atol=1e-12)
 
 
 def test_weight_space_posterior_equals_the_dense_posterior():
-    """Mean and full covariance on test inputs: weight space against Σ_test - Σ_x K^{-1} Σ_x^T (same algebra, 1e-10)."""
+    """Mean and full covariance on test inputs: weight space against K_test - K_x (K + I/β)^{-1} K_x^T (same algebra, 1e-10)."""
     config = Config(N=10, P=7, P_test=3, T=4, g=0.9, task="sine")
     data = tasks.make_data(config)
     θ = _random_θ(4, 2)
     ξ_all = jnp.concatenate([data.ξ, data.ξ_test])
     channels = equivalence.equivalence_channels(equivalence.prior_statistics(ξ_all, config), config)
     train, test = np.arange(config.P), np.arange(config.P, len(ξ_all))
-    Q_v = kernel.gain_free_kernel(θ, config.T)
-    Σ_train, Σ_cross, Σ_test = (equivalence.equivalence_kernel(Q_v, channels, rows, columns)
+    Q_v = backward.gain_free_covariance(θ, config.T)
+    K_train, K_cross, K_test = (equivalence.equivalence_kernel(Q_v, channels, rows, columns)
                                 for rows, columns in [(train, train), (test, train), (test, test)])
-    K = Σ_train + jnp.eye(config.P * config.T) / config.β
-    mean, covariance = theory.weight_space_posterior(kernel.kernel_factor(θ, config),
+    K_noisy = K_train + jnp.eye(config.P * config.T) / config.β
+    mean, covariance = theory.weight_space_posterior(backward.covariance_factor(θ, config),
                                                      theory.linear_moments(data.ξ, data.y), data.ξ_test, config.β)
-    np.testing.assert_allclose(mean, Σ_cross @ jnp.linalg.solve(K, data.y.ravel()), rtol=1e-10, atol=1e-12)
-    np.testing.assert_allclose(covariance, Σ_test - Σ_cross @ jnp.linalg.solve(K, Σ_cross.T), rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(mean, K_cross @ jnp.linalg.solve(K_noisy, data.y.ravel()), rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(covariance, K_test - K_cross @ jnp.linalg.solve(K_noisy, K_cross.T), rtol=1e-10, atol=1e-12)
 
 
 def test_gp_prediction_interpolates_when_the_noise_vanishes():
     """With β -> ∞ and test points equal to training points, the mean returns the targets and the variance is 0."""
     rng = np.random.default_rng(0)
     X = rng.standard_normal((6, 3))
-    Σ, y = jnp.array(X @ X.T + np.eye(6)), jnp.array(rng.standard_normal(6))
-    mean, variance, _ = theory.gp_prediction(Σ, Σ, jnp.diag(Σ), y, y, 1e12)
+    K, y = jnp.array(X @ X.T + np.eye(6)), jnp.array(rng.standard_normal(6))
+    mean, variance, _ = theory.gp_prediction(K, K, jnp.diag(K), y, y, 1e12)
     np.testing.assert_allclose(mean, y, atol=1e-9)
     np.testing.assert_allclose(variance, 0.0, atol=1e-9)
 
@@ -92,8 +92,8 @@ def test_saddle_point_is_stationary_and_below_the_prior(units, task):
     F = lambda θ: theory.free_energy(θ, config, energy)
     assert result.converged
     assert np.max(np.abs(jax.grad(F)(jnp.array(result.θ)))) < 1e-5
-    assert result.F <= F(jnp.zeros(kernel.n_θ(4))) + 1e-12
-    assert np.isclose(result.test_error_lazy, predict(jnp.zeros(kernel.n_θ(4))), rtol=1e-12)
+    assert result.F <= F(jnp.zeros(backward.n_θ(4))) + 1e-12
+    assert np.isclose(result.test_error_lazy, predict(jnp.zeros(backward.n_θ(4))), rtol=1e-12)
 
 
 def test_random_labels_are_refused():
@@ -107,9 +107,9 @@ def test_pulse_prediction_equals_the_weight_space_and_dense_predictions():
     config = Config(N=30, P=40, P_test=7, T=5, g=0.9, β=50.0, task="damped", dt=0.25)
     data = tasks.make_data(config)
     θ = 0.3 * jax.random.normal(jax.random.PRNGKey(0), (config.T * (config.T + 1) // 2,))
-    Q = kernel.kernel(θ, config)
+    Q = backward.backward_covariance(θ, config)
     pulse = theory.pulse_prediction(Q, theory.pulse_basis(data.ξ, data.y), data.ξ, data.ξ_test, data.y_test, config.β)
-    weight_space = theory.weight_space_prediction(kernel.kernel_factor(θ, config), theory.linear_moments(data.ξ, data.y),
+    weight_space = theory.weight_space_prediction(backward.covariance_factor(θ, config), theory.linear_moments(data.ξ, data.y),
                                                   data.ξ_test, data.y_test, config.β)
     G, G_cross = data.ξ[:, 0] @ data.ξ[:, 0].T, data.ξ_test[:, 0] @ data.ξ[:, 0].T
     dense = theory.gp_prediction(jnp.kron(G, Q), jnp.kron(G_cross, Q),
@@ -129,7 +129,7 @@ def test_prediction_is_the_predictor_of_solve(units, task):
     result = theory.solve(config, data)
     mean, variance, error = theory.prediction(config, data, jnp.array(result.θ))
     assert abs(error - result.test_error) < 1e-12
-    assert abs(theory.prediction(config, data, jnp.zeros(kernel.n_θ(4)))[2] - result.test_error_lazy) < 1e-12
+    assert abs(theory.prediction(config, data, jnp.zeros(backward.n_θ(4)))[2] - result.test_error_lazy) < 1e-12
     assert mean.shape == variance.shape == (15 * 4,)
     assert float(jnp.min(variance)) > -1e-10
 
@@ -137,12 +137,12 @@ def test_prediction_is_the_predictor_of_solve(units, task):
 # ---------------------------------------------------------------- single-pulse test error, App. B.3, eq:lin-eps
 
 def _pulse_case(P: int, N: int = 20, seed: int = 0):
-    """A single-pulse training set, its teacher (u, c) and a random kernel."""
+    """A single-pulse training set, its teacher (u, c) and a random backward covariance."""
     config = Config(N=N, P=P, P_test=5, T=4, β=50.0, task="pulse", seed=seed)
     data = tasks.make_data(config)
-    θ = 0.4 * jax.random.normal(jax.random.PRNGKey(seed), (kernel.n_θ(config.T),))
+    θ = 0.4 * jax.random.normal(jax.random.PRNGKey(seed), (backward.n_θ(config.T),))
     u, c = tasks.teacher_vector(N), tasks.teacher_filter("pulse", config.T, config.dt)
-    return config, data, kernel.kernel(θ, config), u, c
+    return config, data, backward.backward_covariance(θ, config), u, c
 
 
 @pytest.mark.parametrize("P", [8, 35])
@@ -166,8 +166,8 @@ def test_pulse_test_error_is_what_solve_reports():
     config, data, _, u, c = _pulse_case(12)
     result = theory.solve(config, data)
     basis = theory.pulse_basis(data.ξ, data.y)
-    for θ, reported in ((result.θ, result.test_error), (np.zeros(kernel.n_θ(4)), result.test_error_lazy)):
-        Q = kernel.kernel(jnp.array(θ), config)
+    for θ, reported in ((result.θ, result.test_error), (np.zeros(backward.n_θ(4)), result.test_error_lazy)):
+        Q = backward.backward_covariance(jnp.array(θ), config)
         expected = theory.pulse_test_error(Q, basis, data.ξ, jnp.asarray(u), jnp.asarray(c), config.β)
         assert abs(reported - expected) < 1e-12
         assert abs(theory.prediction(config, data, jnp.array(θ))[2] - expected) < 1e-12
@@ -179,7 +179,7 @@ def test_pulse_test_error_uses_the_teacher_of_the_data():
     config = Config(N=100, P=60, P_test=5, T=4, β=50.0, task="pulse", teacher_norm="drawn", seed=2)
     data = tasks.make_data(config)
     result = theory.solve(config, data)
-    Q = kernel.kernel(jnp.array(result.θ), config)
+    Q = backward.backward_covariance(jnp.array(result.θ), config)
     basis, c = theory.pulse_basis(data.ξ, data.y), jnp.asarray(tasks.teacher_filter("pulse", 4, config.dt))
     with_data_teacher = theory.pulse_test_error(Q, basis, data.ξ, jnp.asarray(data.u), c, config.β)
     normalized = theory.pulse_test_error(Q, basis, data.ξ, jnp.asarray(tasks.teacher_vector(100)), c, config.β)
@@ -223,7 +223,7 @@ def test_saddle_point_from_a_given_start():
     data = tasks.make_data(config)
     result = theory.solve(config, data)
     Ψ = theory.task_energy(config, data)
-    again = theory.saddle_point(lambda θ: theory.free_energy(θ, config, Ψ), kernel.n_θ(config.T), start=result.θ)
+    again = theory.saddle_point(lambda θ: theory.free_energy(θ, config, Ψ), backward.n_θ(config.T), start=result.θ)
     assert again.F <= result.F + 1e-9 * abs(result.F)
     np.testing.assert_allclose(again.θ, result.θ, atol=1e-5)
 
@@ -238,16 +238,16 @@ def test_dense_and_weight_space_forms_agree_on_the_observed_steps():
     θ = _random_θ(4, 3)
     ξ_all = jnp.concatenate([data.ξ, data.ξ_test])
     channels = equivalence.equivalence_channels(equivalence.prior_statistics(ξ_all, config), config)
-    Q_v = kernel.gain_free_kernel(θ, config.T)
+    Q_v = backward.gain_free_covariance(θ, config.T)
     train, test = np.arange(config.P), np.arange(config.P, len(ξ_all))
     last_train, last_test = np.arange(config.P) * 4 + 3, np.arange(config.P_test) * 4 + 3
-    Σ = lambda rows, columns, r, c: equivalence.equivalence_kernel(Q_v, channels, rows, columns)[np.ix_(r, c)]
-    dense_Ψ = theory.data_energy(Σ(train, train, last_train, last_train), data.y[:, -1], config.β)
+    K_of = lambda rows, columns, r, c: equivalence.equivalence_kernel(Q_v, channels, rows, columns)[np.ix_(r, c)]
+    dense_Ψ = theory.data_energy(K_of(train, train, last_train, last_train), data.y[:, -1], config.β)
     moments = theory.linear_moments(data.ξ, data.y, config.observed_steps)
-    L_Q = kernel.kernel_factor(θ, config)
+    L_Q = backward.covariance_factor(θ, config)
     assert np.isclose(theory.weight_space_energy(L_Q, moments, config.β), dense_Ψ, rtol=1e-11)
-    dense = theory.gp_prediction(Σ(train, train, last_train, last_train), Σ(test, train, last_test, last_train),
-                                 jnp.diag(Σ(test, test, last_test, last_test)), data.y[:, -1], data.y_test[:, -1],
+    dense = theory.gp_prediction(K_of(train, train, last_train, last_train), K_of(test, train, last_test, last_train),
+                                 jnp.diag(K_of(test, test, last_test, last_test)), data.y[:, -1], data.y_test[:, -1],
                                  config.β)
     weight_space = theory.weight_space_prediction(L_Q, moments, data.ξ_test, data.y_test, config.β)
     for new, reference in zip(weight_space, dense):
@@ -264,14 +264,14 @@ def test_task_energy_and_prediction_use_the_observed_steps(units):
     θ = _random_θ(4, 4)
     ξ_all = jnp.concatenate([data.ξ, data.ξ_test])
     channels = equivalence.equivalence_channels(equivalence.prior_statistics(ξ_all, config), config)
-    Q_v = kernel.gain_free_kernel(θ, config.T)
+    Q_v = backward.gain_free_covariance(θ, config.T)
     train, test = np.arange(config.P), np.arange(config.P, len(ξ_all))
     last_train, last_test = np.arange(config.P) * 4 + 3, np.arange(config.P_test) * 4 + 3
-    Σ = lambda rows, columns, r, c: equivalence.equivalence_kernel(Q_v, channels, rows, columns)[np.ix_(r, c)]
-    K = Σ(train, train, last_train, last_train)
+    K_of = lambda rows, columns, r, c: equivalence.equivalence_kernel(Q_v, channels, rows, columns)[np.ix_(r, c)]
+    K = K_of(train, train, last_train, last_train)
     assert np.isclose(theory.task_energy(config, data)(θ), theory.data_energy(K, data.y[:, -1], config.β), rtol=1e-10)
     mean, variance, error = theory.prediction(config, data, θ)
-    reference = theory.gp_prediction(K, Σ(test, train, last_test, last_train), jnp.diag(Σ(test, test, last_test, last_test)),
+    reference = theory.gp_prediction(K, K_of(test, train, last_test, last_train), jnp.diag(K_of(test, test, last_test, last_test)),
                                      data.y[:, -1], data.y_test[:, -1], config.β)
     np.testing.assert_allclose(mean, reference[0], rtol=1e-10, atol=1e-12)
     np.testing.assert_allclose(variance, reference[1], rtol=1e-10, atol=1e-12)

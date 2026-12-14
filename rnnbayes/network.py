@@ -21,7 +21,7 @@ and w_k is (N, D). Every function below works for both shapes.
 Time loops use jax.lax.scan over a named one-step function, so that compiling does not unroll T copies of the step
 (long sequences, T ~ 60, would otherwise compile slowly).
 
-Deliberately not here: the samplers, the theory, and observables of sampled networks (spectra, test error, kernel).
+Deliberately not here: the samplers, the theory, and observables of sampled networks (spectra, test error, backward covariance).
 
 Public, in reading order:
     Weights              the weights (J, U, V), a JAX pytree
@@ -168,7 +168,7 @@ def backward_readouts(weights: Weights, config: Config) -> Array:
         config: uses a, g_tilde, T.
 
     Returns:
-        (T, N) array, row k is w_k; (T, N, D) when V is (N, D). The kernel of Sec. III A, eq:Qdef is Q = w w^T / N.
+        (T, N) array, row k is w_k; (T, N, D) when V is (N, D). The backward covariance of Sec. III A, eq:Qdef is Q = w w^T / N.
 
     Notes:
         Defined by the linear propagator A for every unit type, as in the paper.

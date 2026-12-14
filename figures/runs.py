@@ -5,8 +5,8 @@
     mnist_training_images  the raw pooled MNIST training images (Fig. 2b)
     cached_with_starts  a cached optimization result computed with at least the requested number of starts
     theory_point     theory.solve on one training set, cached in the table "theory" (pulse: ε_test by App. B.3, eq:lin-eps)
-    posterior_mean_theory   the theory's error of the posterior-mean prediction and posterior variance (Fig. 11)
-    FINITE_WIDTH     the settings of the finite-width theory spectra (Figs. 4, 5b, 7b, 12c; App. B.2, F)
+    posterior_mean_theory   the theory's error of the posterior-mean prediction and posterior variance (Fig. 10)
+    FINITE_WIDTH     the settings of the finite-width theory spectra (Figs. 4, 5b, 7b, 11c; App. B.2, F)
     finite_width_spectrum  eigenvalues of networks of the finite-width theory, cached in the table "finite_width"
     stored_finite_width    the same, only if already stored (None otherwise)
     ChainJob         one chain to run: config, chain index, length, sampler and start, what to record
@@ -18,8 +18,8 @@
     chain_seed       the seed of a chain's keys (one per α with config.seed_per_α)
     hmc_chain        run (or load) one chain of the full network (HMC or MALA), cached in the table "hmc_chain"
     hmc_chains       the same for the HMC chains of one training set, run together (samplers.run_hmc_chains)
-    posterior_mean_prediction  the mean output of a chain on the test sequences and its error (Fig. 11)
-    cross_chain_mean_error     the unbiased error of the posterior-mean prediction from independent chains (Fig. 11)
+    posterior_mean_prediction  the mean output of a chain on the test sequences and its error (Fig. 10)
+    cross_chain_mean_error     the unbiased error of the posterior-mean prediction from independent chains (Fig. 10)
     final_weights    the last sampled network of a chain run with keep_final, from the table "hmc_final"
     stored_chains    the chains of one training set already stored, without running any
     stored_job_chains  the stored chains of a list of jobs, without running any
@@ -152,7 +152,7 @@ def theory_point(config: Config, n_starts: int = 1, root: str = store.RESULTS) -
 
 @functools.lru_cache(maxsize=None)
 def posterior_mean_theory(config: Config, θ: tuple[float, ...]) -> dict:
-    """The theory's error of the posterior-mean prediction and its posterior variance at a stored θ (Fig. 11).
+    """The theory's error of the posterior-mean prediction and its posterior variance at a stored θ (Fig. 10).
 
     ε_test = mean_error + variance (eq:eps): theory.prediction gives the mean and variance of the Gaussian-process
     prediction on the observed test outputs; mean_error = ε_test - mean(variance) (= mean((mean - y_test)^2)). Not for the task "pulse" of linear units, whose ε_test is the analytic average.
@@ -173,7 +173,7 @@ def posterior_mean_theory(config: Config, θ: tuple[float, ...]) -> dict:
     return dict(mean_error=float(test_error) - variance, variance=variance, test_error=float(test_error))
 
 
-# finite-width theory spectra (Figs. 4, 5b, 7b, 12c; App. B.2, F): 80 networks, one every 25 MALA iterations of θ after
+# finite-width theory spectra (Figs. 4, 5b, 7b, 11c; App. B.2, F): 80 networks, one every 25 MALA iterations of θ after
 # 500 of burn-in
 FINITE_WIDTH = dict(n_keep=80, thin=25, burn_in=500, seed=0)
 
@@ -229,12 +229,12 @@ class ChainJob(NamedTuple):
     "float32" (--float32, HMC only).
     with_spectrum: the eigenvalues of J/sqrt(N) at every record; with_gains: the measured gains on the test sequences
     at every record (observables.measured_gains); record_outputs: indices of test sequences whose outputs are recorded
-    at every record; with_kernel: the kernel Q = w w^T / N of the network at every record (observables.network_kernel,
+    at every record; with_backward_covariance: the backward covariance Q = w w^T / N of the network at every record (observables.network_backward_covariance,
     V of shape (N,)); probe: (m, T, N0) inputs outside the data set whose outputs are recorded at every record as
     "probe_outputs" (m, T); keep_final: the last network, in its own table "hmc_final" (a few MB per chain, kept out
     of "hmc_chain", which every figure reads); with_mean_output: the outputs on every test sequence averaged over the
     records of the chain, stored as its deviation from the target on the observed steps, "mean_output_deviation", and
-    the squared error of this posterior-mean prediction, "mean_output_error" (Fig. 11, App. D; a mean over the
+    the squared error of this posterior-mean prediction, "mean_output_error" (Fig. 10, App. D; a mean over the
     records after burn-in, 80 per chain at 12000 iterations).
     """
 
@@ -244,7 +244,7 @@ class ChainJob(NamedTuple):
     with_spectrum: bool = False
     with_gains: bool = False
     record_outputs: tuple = ()
-    with_kernel: bool = False
+    with_backward_covariance: bool = False
     probe: np.ndarray | None = None
     keep_final: bool = False
     with_mean_output: bool = False
@@ -292,7 +292,7 @@ def hmc_records(job: ChainJob) -> dict:
     probe is a hash of the probe inputs (`probe_hash`), so outputs on one probe are never read as outputs on another.
     """
     return dict(λ_J=job.with_spectrum, gains=job.with_gains, outputs=[int(i) for i in job.record_outputs],
-                Q=job.with_kernel, probe=probe_hash(job.probe), mean_output=job.with_mean_output)
+                Q=job.with_backward_covariance, probe=probe_hash(job.probe), mean_output=job.with_mean_output)
 
 
 def probe_hash(probe: np.ndarray | None) -> str | None:
@@ -333,7 +333,7 @@ def hmc_chain(job: ChainJob, root: str = store.RESULTS) -> dict:
 
     Chain c starts from prior draw c (key `chain_seed(job)`), moved by Adam to the MAP start if its start is "map".
     Records the test error and the outputs on the first training sequence (Fig. 2), and the spectra, gains, outputs,
-    kernels, outputs on probe inputs and last network as the job asks (ChainJob).
+    backward covariances, outputs on probe inputs and last network as the job asks (ChainJob).
     """
     settings = hmc_settings(job)
     stored = [row for row in store.load("hmc_chain", job.config, root) if satisfies(row, job)]
@@ -384,7 +384,7 @@ def _chain_problem(job: ChainJob) -> tuple[tasks.Data, Callable, Callable]:
     """The data (in the job's precision), the jitted energy and gradient on them, and the record function of a chain.
 
     Records: the test error and the outputs on the first training sequence (Fig. 2), and the spectra, gains, outputs,
-    kernels, outputs on probe inputs and outputs on every test sequence as the job asks (ChainJob).
+    backward covariances, outputs on probe inputs and outputs on every test sequence as the job asks (ChainJob).
     """
     config, data = job.config, _in_precision(load_data(job.config), job.precision)
     energy_and_gradient = jax.jit(lambda w: network.energy_and_gradient(w, data.ξ, data.y, config))
@@ -401,8 +401,8 @@ def _chain_problem(job: ChainJob) -> tuple[tasks.Data, Callable, Callable]:
         if job.record_outputs:
             values["outputs"] = network.outputs(w, data.ξ_test[np.array(job.record_outputs)], config)
 
-        if job.with_kernel:
-            values["Q"] = observables.network_kernel(w, config)
+        if job.with_backward_covariance:
+            values["Q"] = observables.network_backward_covariance(w, config)
 
         if job.probe is not None:
             values["probe_outputs"] = network.outputs(w, job.probe, config)
@@ -443,7 +443,7 @@ def _save_chain(job: ChainJob, chain: samplers.Chain, data: tasks.Data, root: st
     if job.with_mean_output:
         mean = posterior_mean_prediction(records.pop("test_outputs"), data.y_test, config)
         records["mean_output_error"] = mean["mean_output_error"]
-        records["mean_output_deviation"] = mean["mean_output_deviation"]   # for the cross-chain estimate of Fig. 11
+        records["mean_output_deviation"] = mean["mean_output_deviation"]   # for the cross-chain estimate of Fig. 10
 
     values = dict(settings=settings, records=hmc_records(job), acceptance=chain.acceptance, step_size=chain.step_size,
                   **records)
@@ -455,7 +455,7 @@ def _save_chain(job: ChainJob, chain: samplers.Chain, data: tasks.Data, root: st
 
 
 def posterior_mean_prediction(test_outputs: np.ndarray, y_test: np.ndarray, config: Config) -> dict:
-    """The posterior-mean prediction of a chain and its error (Fig. 11, App. D).
+    """The posterior-mean prediction of a chain and its error (Fig. 10, App. D).
 
     mean_test_outputs = mean over records of y(t) on each test sequence; mean_output_deviation = mean_test_outputs - y*
     on the observed steps; mean_output_error = mean over test sequences and observed steps of its square. The test
@@ -463,7 +463,7 @@ def posterior_mean_prediction(test_outputs: np.ndarray, y_test: np.ndarray, conf
 
     Notes:
         The error of one chain's mean output is biased upward by the posterior variance over the effective number of
-        records; Fig. 11 uses cross_chain_mean_error on the deviations of independent chains instead.
+        records; Fig. 10 uses cross_chain_mean_error on the deviations of independent chains instead.
 
     Args:
         test_outputs: (n_records, P_test, T) outputs on the test sequences at each record.
@@ -479,7 +479,7 @@ def posterior_mean_prediction(test_outputs: np.ndarray, y_test: np.ndarray, conf
 
 
 def cross_chain_mean_error(deviations: list[np.ndarray]) -> float:
-    """Unbiased estimate of the error of the posterior-mean prediction from independent chains (Fig. 11).
+    """Unbiased estimate of the error of the posterior-mean prediction from independent chains (Fig. 10).
 
     ε_mean = mean over pairs of chains A != B of mean_entries (ȳ_A - y*)(ȳ_B - y*)
            = mean_entries [(Σ_A d_A)^2 - Σ_A d_A^2] / (C (C - 1)),   d_A = ȳ_A - y*.
@@ -563,7 +563,7 @@ def simulated_point(α: float, configs: list[Config], n_steps: int = 12000, fiel
     """The point at α from the stored chains of the training sets `configs`; None unless all chains exist.
 
     field: "test_error" (the mean over records of the error of each sampled network, eq:eps, averaged over the
-    chains of a set) or "mean_output_error" (the error of the posterior-mean prediction, Fig. 11, from the chains
+    chains of a set) or "mean_output_error" (the error of the posterior-mean prediction, Fig. 10, from the chains
     of a set by cross_chain_mean_error; needs with_mean_output=True in `needed`). needed: the records the chains must
     have (as in `stored_chains`). The agreement of the chains (low, high, agree) is judged on test_error either way.
     """

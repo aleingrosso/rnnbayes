@@ -1,27 +1,27 @@
-"""The theory: the saddle point of the free energy over the kernel, and the Gaussian-process prediction it implies.
+"""The theory: the saddle point of the free energy over the backward covariance, and the Gaussian-process prediction it implies.
 
-Free energy per training set (Sec. III A, eq:ZQ; Sec. III B, eq:summary; θ the Arnoldi coordinates of `kernel`, not the paper's θ = (J, U, V)):
+Free energy per training set (Sec. III A, eq:ZQ; Sec. III B, eq:summary; θ the Arnoldi coordinates of `backward`, not the paper's θ = (J, U, V)):
 
-    F(θ) = N R(θ) + Ψ(θ)/2,    R = -𝒜 (the rate),    Ψ = y⋆^T K^{-1} y⋆ + log det K,    K = Σ(θ) + I/β,
+    F(θ) = N R(θ) + Ψ(θ)/2,    R = -𝒜 (the rate),    Ψ = y⋆^T (K_Q + I/β)^{-1} y⋆ + log det(K_Q + I/β),
 
-minimized over θ. Σ(θ) is the output covariance of the training outputs that are compared with a target: every step,
+minimized over θ. The kernel K_Q, Q = Q(θ), is the covariance of the training outputs that are compared with a target: every step,
 or only the last one for Config.observed = "last" (sequential MNIST, App. D.1), and the test error is averaged
 over the same steps. Three exact forms of Ψ are used, chosen by `solve`:
 
-    dense         nonlinear units: Σ = Σ^φ(Q_v(θ)) of the Gaussian equivalence (`equivalence`), a (PT, PT) Cholesky.
-    weight space  linear units: Σ_Q = X X^T with X[(μ t), (i, m)] = sum_{s<=t} (L_Q)_{t-s, m} ξ^μ_i(s),
-                  Q = L_Q L_Q^T (`kernel.kernel_factor`), so by
+    dense         nonlinear units: K_Q = K^φ(Q_v(θ)) of the Gaussian equivalence (`equivalence`), a (PT, PT) Cholesky.
+    weight space  linear units: K_Q = X X^T with X[(μ t), (i, m)] = sum_{s<=t} (L_Q)_{t-s, m} ξ^μ_i(s),
+                  Q = L_Q L_Q^T (`backward.covariance_factor`), so by
                   Woodbury Ψ = β|y|^2 - β^2 z^T H^{-1} z + log det H - PT log β, z = X^T y, H = I + β X^T X
                   ((N0 T, N0 T): cost independent of P; App. F, which evaluates the task energy exactly in the
                   space of the input weights, with matrices of size N0 T instead of PT).
-    pulse         linear units, single input pulse: Σ_Q = G ⊗ Q, and in the eigenbasis of the Gram matrix G
+    pulse         linear units, single input pulse: K_Q = G ⊗ Q, and in the eigenbasis of the Gram matrix G
                   Ψ = sum_i [ỹ_i^T (d_i Q + I/β)^{-1} ỹ_i + log det(d_i Q + I/β)]          (App. B.3, eq:fdpsi).
 
 The prediction on test sequences is the posterior of the Gaussian process with the saddle-point kernel: mean
-Σ⋆ K^{-1} y⋆, variance diag(Σ⋆⋆ - Σ⋆ K^{-1} Σ⋆^T) (App. B.3, eq:lin-pred), and the test error ε_test (Sec. II, eq:eps; App. B.3, eq:lin-eps-def) is the
+K⋆ (K_Q + I/β)^{-1} y⋆, variance diag(K⋆⋆ - K⋆ (K_Q + I/β)^{-1} K⋆^T) (App. B.3, eq:lin-pred), and the test error ε_test (Sec. II, eq:eps; App. B.3, eq:lin-eps-def) is the
 mean squared error of the mean plus the mean variance. For the single pulse with its cosine teacher (task "pulse")
 the test error is instead the analytic average over isotropic test pulses, App. B.3, eq:lin-eps (`pulse_test_error`), as in
-the paper, with the teacher vector of the data (Data.u); the test pulses then serve only the predicted outputs. The "lazy" error is the same at θ = 0, Q = K_0: the
+the paper, with the teacher vector of the data (Data.u); the test pulses then serve only the predicted outputs. The "lazy" error is the same at θ = 0, Q = Q_0: the
 infinite-width limit.
 
 Deliberately not here: sampling the network (`samplers`), spectra and other observables (`observables`), files.
@@ -34,10 +34,10 @@ Public, in reading order:
     finite_width_energy   E(θ) = -log p_N(θ) + Ψ(θ)/2, the exact negative log posterior of θ of a linear network
     SaddlePoint           θ, F and convergence of the minimum
     saddle_point          minimize F over θ (L-BFGS-B from θ = 0 or a given start, optional random starts)
-    data_energy           dense Ψ from Σ
+    data_energy           dense Ψ from the kernel K_Q
     LinearMoments         the input moments of the weight-space form
     linear_moments        M = sum_μ ξ ξ^T, b = sum_μ ξ y, |y|^2
-    weight_space_energy   Ψ of a linear network from the kernel factor L_Q(θ)
+    weight_space_energy   Ψ of a linear network from the covariance factor L_Q(θ)
     PulseBasis            Gram eigenvalues and rotated targets
     pulse_basis           eigenbasis of the single-pulse Gram matrix
     pulse_energy          Ψ of a linear network on a single pulse
@@ -58,7 +58,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.optimize import minimize
 
-from rnnbayes import equivalence, kernel
+from rnnbayes import backward, equivalence
 from rnnbayes.config import Config
 from rnnbayes.tasks import PULSE_TASKS, Data, teacher_filter
 
@@ -69,12 +69,12 @@ class TheoryResult(NamedTuple):
     """The theory of one training set.
 
     Attributes:
-        θ: (T(T+1)/2,) Arnoldi coordinates at the saddle point; Q = kernel.kernel(θ, config) (linear) or
-            kernel.gain_free_kernel(θ, T) (the Q_v of the Gaussian equivalence).
+        θ: (T(T+1)/2,) Arnoldi coordinates at the saddle point; Q = backward.backward_covariance(θ, config) (linear) or
+            backward.gain_free_covariance(θ, T) (the Q_v of the Gaussian equivalence).
         F: free energy at the saddle point.
         test_error: test error ε_test of the saddle-point Gaussian process (App. B.3, eq:lin-eps-def; for the task "pulse" its
             analytic average over test pulses, App. B.3, eq:lin-eps).
-        test_error_lazy: the same at θ = 0 (Q = K_0, the infinite-width limit).
+        test_error_lazy: the same at θ = 0 (Q = Q_0, the infinite-width limit).
         converged: whether L-BFGS-B reported success at the best start.
         F_starts: free energy reached from each start.
         stopping_reason: L-BFGS-B's message at the best start (which tolerance stopped it).
@@ -107,15 +107,15 @@ def solve(config: Config, data: Data, n_starts: int = 1, max_iterations: int = 3
         raise ValueError("solve needs test targets; random labels (task 'random') have none")
 
     energy, predict = _energy_and_predictor(config, data)
-    saddle = saddle_point(lambda θ: free_energy(θ, config, energy), kernel.n_θ(config.T), n_starts, max_iterations)
+    saddle = saddle_point(lambda θ: free_energy(θ, config, energy), backward.n_θ(config.T), n_starts, max_iterations)
     return TheoryResult(θ=saddle.θ, F=saddle.F, test_error=predict(jnp.array(saddle.θ)),
-                        test_error_lazy=predict(jnp.zeros(kernel.n_θ(config.T))),
+                        test_error_lazy=predict(jnp.zeros(backward.n_θ(config.T))),
                         converged=saddle.converged, F_starts=saddle.F_starts, stopping_reason=saddle.stopping_reason,
                         gradient_norm=saddle.gradient_norm)
 
 
 def free_energy(θ: Array, config: Config, energy: Callable[[Array], Array]) -> Array:
-    """F(θ) = N R(θ) + Ψ(θ)/2 (minus N times Sec. III B, eq:summary: rate of the kernel R = -𝒜 plus the task term Ψ/2).
+    """F(θ) = N R(θ) + Ψ(θ)/2 (minus N times Sec. III B, eq:summary: rate of the backward covariance R = -𝒜 plus the task term Ψ/2).
 
     Args:
         θ: (T(T+1)/2,) Arnoldi coordinates.
@@ -125,7 +125,7 @@ def free_energy(θ: Array, config: Config, energy: Callable[[Array], Array]) -> 
     Returns:
         Scalar F.
     """
-    return config.N * kernel.rate(θ, config.T) + energy(θ) / 2
+    return config.N * backward.rate(θ, config.T) + energy(θ) / 2
 
 
 def task_energy(config: Config, data: Data) -> Callable[[Array], Array]:
@@ -136,7 +136,7 @@ def task_energy(config: Config, data: Data) -> Callable[[Array], Array]:
         data: training set (and test set, which the prior statistics of the Gaussian equivalence include).
 
     Returns:
-        Function of θ (T(T+1)/2,) returning the scalar Ψ (Sec. III A, eq:ZQ; App. A.2, eq:app-K), jit-compatible.
+        Function of θ (T(T+1)/2,) returning the scalar Ψ (Sec. III A, eq:ZQ; App. A.2, eq:app-SigmaQ), jit-compatible.
     """
     return _energy_and_predictor(config, data)[0]
 
@@ -161,7 +161,7 @@ def finite_width_energy(θ: Array, config: Config, energy: Callable[[Array], Arr
     Notes:
         Exact for linear units only; for nonlinear units Ψ comes from the Gaussian equivalence, and E is not the law of θ.
     """
-    return kernel.neg_log_prior(θ, config.N, config.T) + energy(θ) / 2
+    return backward.neg_log_prior(θ, config.N, config.T) + energy(θ) / 2
 
 
 class SaddlePoint(NamedTuple):
@@ -192,8 +192,8 @@ def saddle_point(F: Callable[[Array], Array], n_theta: int, n_starts: int = 1, m
 
     Notes:
         ftol = 1e-12: with scipy's default (relative change of F below ~2e-9) the search stops with gradients ~1e-4,
-        accurate in F but not in θ, from which kernels and spectra are computed.
-        A trial point where F or its gradient is not finite (a non-positive-definite K) gets F = 1e12, so that the
+        accurate in F but not in θ, from which backward covariances and spectra are computed.
+        A trial point where F or its gradient is not finite (a non-positive-definite K_Q + I/β) gets F = 1e12, so that the
         line search backtracks.
     """
     value_and_gradient = jax.jit(jax.value_and_grad(F))
@@ -215,18 +215,18 @@ def saddle_point(F: Callable[[Array], Array], n_theta: int, n_starts: int = 1, m
                        stopping_reason=str(best.message), gradient_norm=float(np.max(np.abs(best.jac))))
 
 
-def data_energy(Σ: Array, y: Array, β: float) -> Array:
-    """Ψ = y^T K^{-1} y + log det K, K = Σ + I/β (Sec. III A, eq:ZQ; App. A.2, eq:app-K, eq:app-ZQ), by Cholesky.
+def data_energy(K: Array, y: Array, β: float) -> Array:
+    """Ψ = y^T (K + I/β)^{-1} y + log det(K + I/β) (Sec. III A, eq:ZQ; App. A.2, eq:app-SigmaQ, eq:app-ZQ), by Cholesky.
 
     Args:
-        Σ: (n, n) output covariance on the training set.
+        K: (n, n) kernel K_Q, the output covariance on the training set.
         y: (n,) training targets, flattened as μ T + (t - 1).
         β: likelihood precision.
 
     Returns:
         Scalar Ψ.
     """
-    L = jnp.linalg.cholesky(Σ + jnp.eye(len(y)) / β)
+    L = jnp.linalg.cholesky(K + jnp.eye(len(y)) / β)
     z = jax.scipy.linalg.solve_triangular(L, y, lower=True)
     return z @ z + 2 * jnp.sum(jnp.log(jnp.diag(L)))
 
@@ -264,12 +264,12 @@ def weight_space_energy(L_Q: Array, moments: LinearMoments, β: float) -> Array:
     Ψ = β|y|^2 - β^2 z^T H^{-1} z + log det H - n log β,  H = I + β X^T X,  z = X^T y,  n = P n_obs
 
     Args:
-        L_Q: (T, T) kernel factor, Q = L_Q L_Q^T (`kernel.kernel_factor`).
+        L_Q: (T, T) covariance factor, Q = L_Q L_Q^T (`backward.covariance_factor`).
         moments: from `linear_moments`.
         β: likelihood precision.
 
     Returns:
-        Scalar Ψ, equal to `data_energy(Σ_Q, y, β)`.
+        Scalar Ψ, equal to `data_energy(K_Q, y, β)`.
     """
     XtX, z = _weight_space_terms(L_Q, moments)
     H = jnp.eye(len(z)) + β * XtX
@@ -311,7 +311,7 @@ def pulse_energy(Q: Array, basis: PulseBasis, β: float) -> Array:
     """Ψ = sum_i [ỹ_i^T (d_i Q + I/β)^{-1} ỹ_i + log det(d_i Q + I/β)] for a single pulse (App. B.3, eq:fdpsi).
 
     Args:
-        Q: (T, T) kernel of the back-propagated readouts.
+        Q: (T, T) backward covariance of the back-propagated readouts.
         basis: from `pulse_basis`.
         β: likelihood precision.
 
@@ -327,14 +327,14 @@ def pulse_energy(Q: Array, basis: PulseBasis, β: float) -> Array:
 
 def pulse_prediction(Q: Array, basis: PulseBasis, ξ: Array, ξ_test: Array, y_test: Array,
                      β: float) -> tuple[Array, Array, float]:
-    """`gp_prediction` for a linear network on single pulses, Σ = G ⊗ Q, in the eigenbasis of the training Gram matrix.
+    """`gp_prediction` for a linear network on single pulses, K_Q = G ⊗ Q, in the eigenbasis of the training Gram matrix.
 
     With W = G_x O (G_x^{νμ} = ξ_test^ν(1) . ξ^μ(1)) and M_i = (d_i Q + I/β)^{-1}:
         mean^ν = sum_i W_{νi} Q M_i ỹ_i,    variance^ν(t) = |ξ_test^ν(1)|^2 Q_tt - sum_i W_{νi}^2 (Q M_i Q)_tt.
     P solves of size T instead of one of size P T (or N0 T in weight space): the cost does not grow with N.
 
     Args:
-        Q: (T, T) kernel.
+        Q: (T, T) backward covariance.
         basis: from `pulse_basis` on the training set.
         ξ: (P, T, N0) training inputs (only ξ(1) is used).
         ξ_test: (m, T, N0) test inputs with only ξ(1) nonzero.
@@ -367,7 +367,7 @@ def pulse_test_error(Q: Array, basis: PulseBasis, ξ: Array, u: Array, c: Array,
     y(t) = c_{t-1} u . ξ(1) and test pulses with E[ξ ξ^T] = I/N0 (App. B.3).
 
     Args:
-        Q: (T, T) kernel.
+        Q: (T, T) backward covariance.
         basis: from `pulse_basis` on the training set.
         ξ: (P, T, N0) training inputs (only ξ(1) is used).
         u: (N0,) teacher direction.
@@ -393,16 +393,16 @@ def pulse_test_error(Q: Array, basis: PulseBasis, ξ: Array, u: Array, c: Array,
     return float((spanned_terms + unspanned) / (T * N0))
 
 
-def gp_prediction(Σ_train: Array, Σ_cross: Array, Σ_test_diagonal: Array, y: Array, y_test: Array,
+def gp_prediction(K_train: Array, K_cross: Array, K_test_diagonal: Array, y: Array, y_test: Array,
                   β: float) -> tuple[Array, Array, float]:
     """Posterior of the Gaussian process with noise 1/β on test points (App. B.3).
 
-    mean = Σ⋆ K^{-1} y⋆,  variance = diag Σ⋆⋆ - diag(Σ⋆ K^{-1} Σ⋆^T) (App. B.3, eq:lin-pred),  error = mean((mean - y_test)^2) + mean(variance)
+    mean = K⋆ (K + I/β)^{-1} y⋆,  variance = diag K⋆⋆ - diag(K⋆ (K + I/β)^{-1} K⋆^T) (App. B.3, eq:lin-pred),  error = mean((mean - y_test)^2) + mean(variance)
 
     Args:
-        Σ_train: (n, n) training covariance.
-        Σ_cross: (m, n) test-by-training covariance.
-        Σ_test_diagonal: (m,) test variances.
+        K_train: (n, n) kernel on the training points, K.
+        K_cross: (m, n) kernel between test and training points, K⋆.
+        K_test_diagonal: (m,) diagonal of the kernel on the test points, K⋆⋆.
         y: (n,) training targets.
         y_test: (m,) noise-free test targets.
         β: likelihood precision.
@@ -410,11 +410,11 @@ def gp_prediction(Σ_train: Array, Σ_cross: Array, Σ_test_diagonal: Array, y: 
     Returns:
         (mean (m,), variance (m,), test error ε_test).
     """
-    L = jnp.linalg.cholesky(Σ_train + jnp.eye(len(y)) / β)
+    L = jnp.linalg.cholesky(K_train + jnp.eye(len(y)) / β)
     weights = jax.scipy.linalg.cho_solve((L, True), y)
-    projected = jax.scipy.linalg.solve_triangular(L, Σ_cross.T, lower=True)     # (n, m)
-    mean = Σ_cross @ weights
-    variance = Σ_test_diagonal - jnp.sum(projected ** 2, axis=0)
+    projected = jax.scipy.linalg.solve_triangular(L, K_cross.T, lower=True)     # (n, m)
+    mean = K_cross @ weights
+    variance = K_test_diagonal - jnp.sum(projected ** 2, axis=0)
     return mean, variance, float(jnp.mean((mean - y_test) ** 2) + jnp.mean(variance))
 
 
@@ -423,7 +423,7 @@ def weight_space_prediction(L_Q: Array, moments: LinearMoments, ξ_test: Array, 
     """`gp_prediction` for a linear network, in weight space: mean = β X_⋆ H^{-1} z, variance = diag(X_⋆ H^{-1} X_⋆^T).
 
     Args:
-        L_Q: (T, T) kernel factor.
+        L_Q: (T, T) covariance factor.
         moments: training moments (their observed steps are also the test outputs predicted).
         ξ_test: (m, T, N0) test inputs.
         y_test: (m, T) noise-free test targets (only the observed steps are used).
@@ -443,13 +443,13 @@ def weight_space_prediction(L_Q: Array, moments: LinearMoments, ξ_test: Array, 
 
 
 def weight_space_posterior(L_Q: Array, moments: LinearMoments, ξ_test: Array, β: float) -> tuple[Array, Array]:
-    """Posterior mean and covariance of the outputs on test inputs, linear network at kernel Q = L_Q L_Q^T, in weight space.
+    """Posterior mean and covariance of the outputs on test inputs, linear network at backward covariance Q = L_Q L_Q^T, in weight space.
 
     mean = β X_⋆ H^{-1} z,  covariance = X_⋆ H^{-1} X_⋆^T,  H = I + β X^T X      (App. B.3, eq:lin-pred in weight space; the variance of
     `weight_space_prediction` is the diagonal of this covariance)
 
     Args:
-        L_Q: (T, T) kernel factor.
+        L_Q: (T, T) covariance factor.
         moments: training moments.
         ξ_test: (m, T, N0) test inputs.
         β: likelihood precision.
@@ -465,12 +465,12 @@ def weight_space_posterior(L_Q: Array, moments: LinearMoments, ξ_test: Array, �
 
 
 def prediction(config: Config, data: Data, θ: Array) -> tuple[Array, Array, float]:
-    """The Gaussian-process prediction on the test sequences at the kernel of θ, in the exact form used by `solve`.
+    """The Gaussian-process prediction on the test sequences at the kernel K_Q of Q(θ), in the exact form used by `solve`.
 
     Args:
         config: uses units, task, β and what the Gaussian equivalence needs.
         data: training and test sets.
-        θ: (T(T+1)/2,) Arnoldi coordinates (θ = 0: Q = K_0, the infinite-width "lazy" prediction).
+        θ: (T(T+1)/2,) Arnoldi coordinates (θ = 0: Q = Q_0, the infinite-width "lazy" prediction).
 
     Returns:
         (mean (P_test n_obs,), variance (P_test n_obs,), test error ε_test) on the observed steps (n_obs = T unless
@@ -511,8 +511,8 @@ def _energy_and_predictor(config: Config, data: Data, full: bool = False) -> tup
                              "build the data with tasks.make_data")
 
         def predict_pulse(θ: Array):
-            Q = kernel.kernel(θ, config)
-            if config.task != "pulse":                     # "damped" (Fig. 12): its test batch
+            Q = backward.backward_covariance(θ, config)
+            if config.task != "pulse":                     # "damped" (Fig. 11): its test batch
                 return pick(pulse_prediction(Q, basis, data.ξ, data.ξ_test, data.y_test, β))
 
             c = jnp.asarray(teacher_filter(config.task, T, config.dt, config.teacher_damping))
@@ -523,35 +523,35 @@ def _energy_and_predictor(config: Config, data: Data, full: bool = False) -> tup
             mean, variance, _ = pulse_prediction(Q, basis, data.ξ, data.ξ_test, data.y_test, β)
             return mean, variance, error
 
-        return (lambda θ: pulse_energy(kernel.kernel(θ, config), basis, β)), predict_pulse
+        return (lambda θ: pulse_energy(backward.backward_covariance(θ, config), basis, β)), predict_pulse
 
     if config.units == "lin":
         moments = linear_moments(data.ξ, y, observed)
 
         def predict(θ: Array):
-            return pick(weight_space_prediction(kernel.kernel_factor(θ, config), moments, data.ξ_test, data.y_test, β))
+            return pick(weight_space_prediction(backward.covariance_factor(θ, config), moments, data.ξ_test, data.y_test, β))
 
-        return (lambda θ: weight_space_energy(kernel.kernel_factor(θ, config), moments, β)), predict
+        return (lambda θ: weight_space_energy(backward.covariance_factor(θ, config), moments, β)), predict
 
     ξ_all = jnp.concatenate([data.ξ, data.ξ_test])
     channels = equivalence.equivalence_channels(equivalence.prior_statistics(ξ_all, config), config)
     train, test = np.arange(config.P), np.arange(config.P, len(ξ_all))
-    train_outputs = _observed_outputs(config.P, T, observed)                     # rows of Σ compared with a target
+    train_outputs = _observed_outputs(config.P, T, observed)                     # rows of K compared with a target
     test_outputs = _observed_outputs(len(test), T, observed)
     y_train, y_test = y[:, observed].ravel(), data.y_test[:, observed].ravel()
 
-    def Σ(θ: Array, rows: tuple[np.ndarray, np.ndarray], columns: tuple[np.ndarray, np.ndarray]) -> Array:
-        """Σ^φ between the observed outputs of two sets of samples, each given as (samples, observed outputs)."""
-        full_Σ = equivalence.equivalence_kernel(kernel.gain_free_kernel(θ, T), channels, rows[0], columns[0])
-        return full_Σ[np.ix_(rows[1], columns[1])]
+    def K(θ: Array, rows: tuple[np.ndarray, np.ndarray], columns: tuple[np.ndarray, np.ndarray]) -> Array:
+        """The kernel K^φ between the observed outputs of two sets of samples, each given as (samples, observed outputs)."""
+        full_K = equivalence.equivalence_kernel(backward.gain_free_covariance(θ, T), channels, rows[0], columns[0])
+        return full_K[np.ix_(rows[1], columns[1])]
 
     training, testing = (train, train_outputs), (test, test_outputs)
 
     def predict(θ: Array):
-        diagonal = jnp.diag(Σ(θ, testing, testing))
-        return pick(gp_prediction(Σ(θ, training, training), Σ(θ, testing, training), diagonal, y_train, y_test, β))
+        diagonal = jnp.diag(K(θ, testing, testing))
+        return pick(gp_prediction(K(θ, training, training), K(θ, testing, training), diagonal, y_train, y_test, β))
 
-    return (lambda θ: data_energy(Σ(θ, training, training), y_train, β)), predict
+    return (lambda θ: data_energy(K(θ, training, training), y_train, β)), predict
 
 
 def _weight_space_terms(L_Q: Array, moments: LinearMoments) -> tuple[Array, Array]:
@@ -571,7 +571,7 @@ def _test_design(L_Q: Array, moments: LinearMoments, ξ_test: Array, n_weights: 
 
 
 def _observed_outputs(n: int, T: int, observed: np.ndarray) -> np.ndarray:
-    """Indices μ T + (t - 1) of the observed outputs of n sequences, in the flattened (μ, t) order of Σ."""
+    """Indices μ T + (t - 1) of the observed outputs of n sequences, in the flattened (μ, t) order of K."""
     return (np.arange(n)[:, None] * T + np.asarray(observed)[None, :]).ravel()
 
 

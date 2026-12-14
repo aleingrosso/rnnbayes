@@ -31,7 +31,7 @@ def test_a_chain_without_eigenvalues_does_not_serve_a_request_for_them(tmp_path)
 
 def test_a_chain_with_more_records_serves_a_request_for_fewer(tmp_path):
     root = str(tmp_path)
-    staged = _stage(runs.ChainJob(CONFIG, 0, with_spectrum=True, with_kernel=True), root,
+    staged = _stage(runs.ChainJob(CONFIG, 0, with_spectrum=True, with_backward_covariance=True), root,
                     λ_J=np.ones((1, 6), complex), Q=np.eye(2)[None])
     assert len(runs.stored_chains(CONFIG, root=root, with_spectrum=True)) == 1
     assert runs.hmc_chain(runs.ChainJob(CONFIG, 0), root=root)["acceptance"] == staged["acceptance"]   # loaded, not run

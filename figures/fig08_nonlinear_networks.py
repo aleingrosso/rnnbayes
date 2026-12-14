@@ -12,7 +12,7 @@ The cosine teachers are used as drawn (App. F; Config.teacher_norm = "drawn":
 
 Runs (M3 Ultra, CPU, idle machine): theory ~5 min with 8 workers; sampling only with --sample, 192 chains (+96 for
 MNIST) of 12000 iterations (ReLU 24000), several tens of CPU-hours. Every chain also stores its posterior-mean
-prediction on the test sequences, for Fig. 11 (fig11_posterior_mean.py). JAX jobs that share the CPU slow down ~200x:
+prediction on the test sequences, for Fig. 10 (fig10_posterior_mean.py). JAX jobs that share the CPU slow down ~200x:
 keep --workers 1 when other jobs run.
 Panel (c) needs data/mnist.pkl.gz (python data/get_mnist.py, SHA-256 checked); without it the panel says so.
 
@@ -93,7 +93,7 @@ def theory_jobs() -> list[tuple[Curve, float, int]]:
 
 def chain_jobs() -> list[runs.ChainJob]:
     """Every HMC chain of the available curves, largest runs first; each also records its posterior-mean prediction
-    on the test sequences (Fig. 11, fig11_posterior_mean.py)."""
+    on the test sequences (Fig. 10, fig10_posterior_mean.py)."""
     jobs = [runs.ChainJob(config(curve, α, seed), c, curve.n_steps, with_mean_output=True)
             for curve in CURVES if available(curve)
             for α in curve.simulation_loads for seed in SETS for c in range(len(runs.CHAIN_STARTS))]
@@ -102,7 +102,7 @@ def chain_jobs() -> list[runs.ChainJob]:
 
 def theory_values(curve: Curve, α: float, seed: int, mean: bool) -> tuple[float, float]:
     """(theory, infinite-width limit) at one (curve, α, set): the test error ε_test (eq:eps), or with mean the
-    error of the posterior-mean prediction (Fig. 11; runs.posterior_mean_theory at θ* and at θ = 0)."""
+    error of the posterior-mean prediction (Fig. 10; runs.posterior_mean_theory at θ* and at θ = 0)."""
     row = theory_point((curve, α, seed))
     if not mean:
         return row["test_error"], row["test_error_lazy"]
@@ -116,7 +116,7 @@ def draw_curve(axis, curve: Curve, mean: bool = False) -> None:
     """Theory (mean over sets; band: s.e., Fig. 8 only), infinite-width limit (dashed), simulated points, for α <= α_MAX.
 
     mean = False: ε_test (Fig. 8); bars: s.e. over sets, or the range over all chains where the chains of a set
-    disagree. mean = True: the error of the posterior-mean prediction (Fig. 11; trained networks: the cross-chain
+    disagree. mean = True: the error of the posterior-mean prediction (Fig. 10; trained networks: the cross-chain
     estimate of each set, runs.cross_chain_mean_error, bars: s.e. over sets).
     """
     loads = np.array([α for α in curve.theory_loads if α <= α_MAX])
@@ -129,7 +129,7 @@ def draw_curve(axis, curve: Curve, mean: bool = False) -> None:
 
     axis.plot(loads, lazy, "--", color=curve.color, lw=0.9, alpha=0.85, dashes=(4, 2))
     field = "mean_output_error" if mean else "test_error"
-    needed = dict(with_mean_output=True)     # Figs. 8 and 11 read the same stored chains
+    needed = dict(with_mean_output=True)     # Figs. 8 and 10 read the same stored chains
     for α in (α for α in curve.simulation_loads if α <= α_MAX):
         point = runs.simulated_point(α, [config(curve, α, seed) for seed in SETS], curve.n_steps, field, **needed)
         if point is None:
@@ -170,7 +170,7 @@ LEGEND = ["theory", "infinite-width limit", "trained networks"]
 
 
 def plot(mean: bool = False, filename: str = FILENAME, legend: list[str] = LEGEND) -> None:
-    """One row of three panels: ε_test (Fig. 8), or with mean the error of the posterior-mean prediction (Fig. 11)."""
+    """One row of three panels: ε_test (Fig. 8), or with mean the error of the posterior-mean prediction (Fig. 10)."""
     style.use_paper_style()
     figure, axes = plt.subplots(1, len(PANELS), figsize=(7.0, 2.5))
     for axis, (title, curves) in zip(axes, PANELS):

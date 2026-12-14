@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from rnnbayes import equivalence, kernel, network, tasks
+from rnnbayes import backward, equivalence, network, tasks
 from rnnbayes.config import Config
 from rnnbayes.network import φ
 
@@ -26,7 +26,7 @@ def _statistics(units: str, equivalence_name: str = "sur", task: str = "seq", g:
     ("lin", "seq", "old"), ("relu", "seq", "old"),          # old: exact only with sample-independent gains
 ])
 def test_equivalence_reproduces_the_prior_output_covariance(units, task, equivalence_name):
-    """At Q_v = I (Q = K_0, the untrained network) Σ^φ equals the exact prior covariance C_φ (App. A.7)."""
+    """At Q_v = I (Q = Q_0, the untrained network) K^φ equals the exact prior covariance C_φ (App. A.7)."""
     config, ξ_all, statistics = _statistics(units, equivalence_name, task)
     channels = equivalence.equivalence_channels(statistics, config)
     samples = np.arange(len(ξ_all))
@@ -38,28 +38,28 @@ def test_equivalence_reproduces_the_prior_output_covariance(units, task, equival
 
 @pytest.mark.parametrize("equivalence_name", ["sur", "old"])
 def test_linear_units_give_the_linear_output_covariance(equivalence_name):
-    """lin: K_res = 0, and Σ^φ(Q_v) = Σ_Q(Q_w) of Sec. III A, eq:SigmaQ with Q_w = B Q_v B^T, B_kj = binom(k,j) a^(k-j) g_tilde^j
+    """lin: K_res = 0, and K^φ(Q_v) = K_Q(Q_w) of Sec. III A, eq:SigmaQ with Q_w = B Q_v B^T, B_kj = binom(k,j) a^(k-j) g_tilde^j
     (App. A.7, linear limit)."""
     config, ξ_all, statistics = _statistics("lin", equivalence_name)
     assert np.max(np.abs(statistics.K_res)) < 1e-13
     T = config.T
-    θ = 0.3 * np.random.default_rng(0).standard_normal(kernel.n_θ(T))
-    Q_v = kernel.gain_free_kernel(jnp.array(θ), T)
+    θ = 0.3 * np.random.default_rng(0).standard_normal(backward.n_θ(T))
+    Q_v = backward.gain_free_covariance(jnp.array(θ), T)
     B = np.array([[comb(k, j) * config.a ** (k - j) * config.g_tilde ** j if j <= k else 0.0 for j in range(T)]
                   for k in range(T)])
     Q_w = B @ Q_v @ B.T
     G = np.array(statistics.G)
-    Σ_Q = np.zeros((len(ξ_all), T, len(ξ_all), T))
+    K_Q = np.zeros((len(ξ_all), T, len(ξ_all), T))
     for t in range(T):
         for u in range(T):
             for s in range(t + 1):
                 for r in range(u + 1):
-                    Σ_Q[:, t, :, u] += Q_w[t - s, u - r] * G[:, s, :, r]
+                    K_Q[:, t, :, u] += Q_w[t - s, u - r] * G[:, s, :, r]
 
     samples = np.arange(len(ξ_all))
     channels = equivalence.equivalence_channels(statistics, config)
     np.testing.assert_allclose(equivalence.equivalence_kernel(Q_v, channels, samples, samples),
-                               Σ_Q.reshape(len(samples) * T, -1), rtol=1e-12, atol=1e-13)
+                               K_Q.reshape(len(samples) * T, -1), rtol=1e-12, atol=1e-13)
 
 
 def test_erf_moments_match_gauss_hermite_quadrature():
@@ -113,10 +113,10 @@ def test_coefficients_with_constant_gains_are_binomial():
 
 
 def test_equivalences_differ_away_from_the_prior():
-    """The corrected and old variants agree at Q_v = I but not at a learned kernel (erf, inputs at every step)."""
+    """The corrected and old variants agree at Q_v = I but not at a learned backward covariance (erf, inputs at every step)."""
     config, ξ_all, statistics = _statistics("erf", "sur")
     samples = np.arange(6)
-    Q_v = kernel.gain_free_kernel(jnp.array(0.4 * np.random.default_rng(1).standard_normal(10)), 4)
+    Q_v = backward.gain_free_covariance(jnp.array(0.4 * np.random.default_rng(1).standard_normal(10)), 4)
     old_config = Config(**{**config.__dict__, "equivalence": "old"})
     sur = equivalence.equivalence_kernel(Q_v, equivalence.equivalence_channels(statistics, config), samples, samples)
     old = equivalence.equivalence_kernel(Q_v, equivalence.equivalence_channels(statistics, old_config), samples, samples)

@@ -2,29 +2,31 @@
 
 erf units, smooth task (Gaussian-process inputs in physical time, input scale 0.575, teacher filter 0.85^k cos(π k Δt),
 at Δt = 0.5 the teacher 0.85^k cos(π k/2) of the single pulse),
-N = N0 = 200, α = 1, T = 10, g = 0.9, a = 0.5, one training set, β = 100 (pink) and 500 (blue, drawn on top).
+N = N0 = 200, α = 1, T = 10, g = 0.9, a = 0.5, one training set, β = 100.
     (a) gains measured in the sampled networks, the slope through the origin of φ(h_i) against h_i across neurons,
         sum_i φ(h_i) h_i / sum_i h_i^2 (observables.measured_gains, as in the caption), on each
         test sequence and time (mean over records and chains), against the prior gains φ1 of the Gaussian equivalence (diagonal:
         equality).
-    (b) eigenvalues of φ̄1 J/sqrt(N) of the sampled networks (outliers |λ_J| > 1.3 larger), φ̄1 the measured mean gain;
-        circle of radius φ̄1 (bulk edge of the untrained network, φ̄1 the mean prior gain on the test sequences);
-        rings: the theory at the same width, β = 500: the outliers (|λ_J| > 1.3) of the networks drawn from the
-        finite-width law of the kernel (runs.finite_width_spectrum with the Ψ of the Gaussian equivalence, App. B.2), averaged in
+    (b) eigenvalues of φ̄1 J/sqrt(N) of the sampled networks (outliers |λ_J| > 1.3 larger), with φ̄1 the mean prior
+        gain on the test sequences, the same gain for the sampled networks, the circle and the rings, so that (b)
+        compares the eigenvalues of J itself; circle of radius φ̄1 (bulk edge of the untrained network);
+        rings: the theory at the same width and β: the outliers (|λ_J| > 1.3) of the networks drawn from the
+        finite-width law of the backward covariance (runs.finite_width_spectrum with the Ψ of the Gaussian equivalence, App. B.2), averaged in
         each half plane (they are isolated, s.d. ~0.01), times that prior gain; red +: teacher poles
         (0.85 e^{±iπΔt} - a) / g_tilde. No learned eigenvalue λ_c is drawn.
-    (c) the last sampled network of chain 0 at β = 500 on the first test sequence: φ(h_i(τ)) of the three neurons of
+    (c) the last sampled network of chain 0 on the first test sequence: φ(h_i(τ)) of the three neurons of
         largest variance (solid), and the Gaussian-equivalent network with the same weights (Sec. V A, eq:gen-net),
         mean ± s.d. over 300 residual draws from the (T, T) block of K_res of that sequence (dashed, band).
 
-Teacher as drawn (Config.teacher_norm = "drawn", App. F). 4 HMC chains per β, two from the maximum a posteriori
-network and two from prior draws (runs.CHAIN_STARTS, App. D), N_STEPS = 48000 iterations (burn-in 16000): the
-β = 500 chains of 12000 iterations from MAP starts do not reach equilibrium. Panel (b) draws
-the last 50 records of each chain (a record every 320 iterations: iterations 32000-48000), 200 networks per β, rescaled
-by the mean measured gain over the same records.
+Teacher as drawn (Config.teacher_norm = "drawn", App. F). 4 HMC chains, two from the maximum a posteriori network
+and two from prior draws (runs.CHAIN_STARTS, App. D), N_STEPS = 48000 iterations (burn-in 16000). Panel (b) draws
+the last 50 records of each chain (a record every 320 iterations: iterations 32000-48000), 200 networks, rescaled
+by the mean prior gain (not the measured one, 1.5% larger here: panel (a)). At β = 500 (equilibrated chains of
+48000 iterations) the sampled outlier and test error lie farther from the theory than at β = 100, which the figure
+therefore uses.
 
-Runs (M3 Ultra, CPU): theory ~1 min; finite-width rings (MALA on θ at N = 200, T = 10) ~20 min or more; sampling only with --sample, 8 chains of 48000 iterations, ~0.22 s per
-iteration (~3 h per chain, ~24 h serial; JAX jobs that share the CPU slow down ~200x, so keep --workers 1 when
+Runs (M3 Ultra, CPU): theory ~1 min; finite-width rings (MALA on θ at N = 200, T = 10) ~20 min or more; sampling only with --sample, 4 chains of 48000 iterations, ~0.22 s per
+iteration (~3 h per chain, ~12 h serial; JAX jobs that share the CPU slow down ~200x, so keep --workers 1 when
 other jobs run).
 
 Run from the repository root:
@@ -52,8 +54,8 @@ BASE = Config(N=200, P=200, T=10, g=0.9, dt=0.5, units="erf", task="smooth", inp
               teacher_damping=TEACHER_DAMPING, seed=0)
 N_STEPS = 48000             # iterations per chain
 RECORD_EVERY = 320          # 100 records after burn-in; the last 50 span iterations 32000-48000
-BETAS = (100.0, 500.0)
-COLORS = {100.0: "#CC79A7", 500.0: "#0072B2"}     # distinct colours, β = 500 on top
+BETAS = (100.0,)           # β = 500: theory farther from the sampled networks (docstring)
+COLORS = {100.0: "#0072B2"}
 NEURON_COLORS = ("C1", "C2", "C4")
 OUTLIER = 1.3               # |λ_J| beyond which an eigenvalue is drawn larger (and a theory network's is an outlier)
 SPECTRUM_RECORDS = 50       # panel (b): the last 50 records of each chain (iterations 32000-48000), 200 networks
@@ -113,7 +115,7 @@ def draw_spectrum(axis, prior_gain: float) -> None:
             continue
 
         λ_J = np.concatenate([np.ravel(chain["λ_J"][-SPECTRUM_RECORDS:]) for chain in chains])
-        coupling = np.mean([np.mean(chain["gains"][-SPECTRUM_RECORDS:]) for chain in chains]) * λ_J
+        coupling = prior_gain * λ_J                    # the gain of the circle and the rings, not the measured one
         outlier = np.abs(λ_J) > OUTLIER
         axis.plot(coupling.real, coupling.imag, ".", ms=0.8, color=COLORS[β], alpha=0.4, rasterized=True)
         axis.plot(coupling.real[outlier], coupling.imag[outlier], "o", ms=2.6, color=COLORS[β], mec="none",
@@ -141,8 +143,8 @@ def draw_spectrum(axis, prior_gain: float) -> None:
     handles = [Line2D([], [], ls="none", marker="o", color="0.3", mec="none", ms=3),
                Line2D([], [], ls="none", marker="o", mfc="none", mec="k", ms=5, mew=0.8),
                Line2D([], [], ls="none", marker="+", color="C3", ms=8, mew=1.1)]
-    axis.legend(handles, ["sampled networks", rf"theory, $\beta={BETAS[-1]:g}$", "teacher poles"], fontsize=5.8,
-                loc="upper right", frameon=False, handlelength=1.0, borderaxespad=0.1, labelspacing=0.3)
+    axis.legend(handles, ["sampled", "theory", "teacher poles"], fontsize=5.8,
+                loc="lower right", frameon=False, handlelength=1.0, borderaxespad=0.1, labelspacing=0.3)
     axis.set_xlabel(r"Re $\bar\phi_1\lambda_J$")                  # gain-rescaled spectrum
     axis.set_ylabel(r"Im $\bar\phi_1\lambda_J$", labelpad=0)
 
@@ -150,9 +152,9 @@ def draw_spectrum(axis, prior_gain: float) -> None:
 def activity_traces(statistics: equivalence.PriorStatistics) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """φ(h_i(t)) of the three most variable neurons of the kept network, and the equivalent network's mean and s.d.
 
-    None until the chain (β = 500, chain 0) has been run with keep_final.
+    None until chain 0 at the largest β in BETAS has been run with keep_final.
     """
-    weights = runs.final_weights(chain_jobs()[len(runs.CHAIN_STARTS)])                 # chain 0 at β = 500
+    weights = runs.final_weights(next(job for job in chain_jobs() if job.config.β == BETAS[-1] and job.c == 0))
     if weights is None:
         return None
 

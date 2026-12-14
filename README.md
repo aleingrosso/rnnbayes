@@ -1,7 +1,7 @@
 # rnnbayes
 
 Bayesian (Gibbs) learning in recurrent networks with P ∝ N training sequences: simulation of the full network (HMC,
-MALA) and the forward–backward mean-field theory (saddle point on the T×T kernel Q). The figure scripts regenerate
+MALA) and the forward–backward mean-field theory (saddle point on the T×T backward covariance Q). The figure scripts regenerate
 every result figure of the paper "How recurrent networks learn from many patterns: a forward–backward dynamical
 mean-field theory", with the symbols and parameters of the paper.
 
@@ -13,7 +13,7 @@ rnnbayes/          the package
   config.py          Config: the settings of one run
   tasks.py           inputs and teachers
   network.py         the network: outputs, energy, gradient
-  kernel.py          Arnoldi coordinates, kernel Q(θ), prior and rate
+  backward.py        the backward covariance Q(θ) in Arnoldi coordinates, its prior and rate
   equivalence.py     nonlinear units: the fixed-data Gaussian-equivalence kernel
   theory.py          the saddle point and the GP prediction
   samplers.py        MALA and HMC
@@ -33,15 +33,15 @@ output/            the figure PDFs (created by the scripts)
 | Figure | script | PDF |
 |---|---|---|
 | 2 task examples | `figures/fig02_task_examples.py` | `task_schematic.pdf` |
-| 3 self-consistency of the kernel | `figures/fig03_self_consistency.py` | `selfcons.pdf` |
+| 3 self-consistency of the backward covariance | `figures/fig03_self_consistency.py` | `selfcons.pdf` |
 | 4 what the networks learn | `figures/fig04_what_networks_learn.py` | `tasks_b500.pdf` |
 | 5 learning threshold | `figures/fig05_threshold.py` | `threshold_main_b500.pdf` |
 | 7 equivalent networks | `figures/fig07_equivalent_networks.py` | `secV_equiv_smooth_dt0.5_in0.575.pdf` |
 | 8 nonlinear networks | `figures/fig08_nonlinear_networks.py` | `gep_dense_b100.pdf` |
-| 11 posterior mean | `figures/fig11_posterior_mean.py` (uses the chains of Fig. 8) | `gep_dense_b100_postmean.pdf` |
-| 12 continuum limit | `figures/fig12_continuum_limit.py` | `ct_pulse.pdf` |
+| 10 posterior mean | `figures/fig10_posterior_mean.py` (uses the chains of Fig. 8) | `gep_dense_b100_postmean.pdf` |
+| 11 continuum limit | `figures/fig11_continuum_limit.py` | `ct_pulse.pdf` |
 
-Figures 1, 6, 9 and 10 are drawings and are not part of this code. Each script's docstring states the panels, the
+Figures 1, 6 and 9 are drawings and are not part of this code. Each script's docstring states the panels, the
 settings, the runs it needs and their cost.
 
 ## Use
@@ -51,7 +51,7 @@ From this folder (the repository root):
 ```bash
 pip install -r requirements.txt
 python -m pytest -q                                               # tests
-python data/get_mnist.py                                          # only for the MNIST panels (Figs. 2, 4, 8, 11)
+python data/get_mnist.py                                          # only for the MNIST panels (Figs. 2, 4, 8, 10)
 JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn # theory, then the figure from what is stored
 JAX_PLATFORMS=cpu python -m figures.fig04_what_networks_learn --sample   # also run the missing HMC chains
 ```
@@ -65,7 +65,7 @@ algebra slows down about 200-fold when several jobs share the CPU: run heavy job
 
 ### Sampling on a cluster
 
-The sampling campaigns are long (hours per chain, costs in each docstring). Figures 2, 3, 4, 7, 8 and 12 split them into
+The sampling campaigns are long (hours per chain, costs in each docstring). Figures 2, 3, 4, 7, 8 and 11 split them into
 independent chains:
 
 ```bash

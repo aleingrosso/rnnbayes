@@ -4,7 +4,7 @@ Four columns: the single pulse (damped oscillation 0.85^k cos(π k/2)), sequenti
 last step, β = 100), delayed recall (g = 0.5) and leaky integration at g = 0.4 and 0.9 (pole outside and inside the
 bulk). Every column but MNIST at β = 500.
     top     eigenvalues of J/sqrt(N): trained networks (dots, larger outside the display edge 1 + 2.1/sqrt(N)), the
-            finite-width theory at the same width (80 networks drawn from the exact finite-N law of the kernel,
+            finite-width theory at the same width (80 networks drawn from the exact finite-N law of the backward covariance,
             App. B.2; runs.finite_width_spectrum), summarized as in App. B.2: black rings where the same isolated
             outlier appears in these networks, contours around the spread groups (observables.outlier_groups);
             teacher poles (crosses), unit disc (grey) and the stability boundary |a + g̃ λ_J| = 1 of one mode

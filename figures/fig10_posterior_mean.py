@@ -1,4 +1,4 @@
-"""Fig. 11 (fig:postmean, App. D, gep_dense_b100_postmean.pdf): error of the posterior-mean prediction, Fig. 8's networks.
+"""Fig. 10 (fig:postmean, App. D, gep_dense_b100_postmean.pdf): error of the posterior-mean prediction, Fig. 8's networks.
 
 The error of the output averaged over the posterior, against the noise-free target, averaged over the observed steps
 and the test sequences. The generalization error of Fig. 8, ε_test (eq:eps), is this error plus the variance of
@@ -16,7 +16,7 @@ Runs: none of its own. The theory reuses the saddle points of Fig. 8 (a few seco
 prediction); the trained networks are Fig. 8's chains (--sample there).
 
 Run from the repository root:
-    JAX_PLATFORMS=cpu python -m figures.fig11_posterior_mean
+    JAX_PLATFORMS=cpu python -m figures.fig10_posterior_mean
 Output: output/gep_dense_b100_postmean.pdf.
 """
 from figures import fig08_nonlinear_networks as fig8
